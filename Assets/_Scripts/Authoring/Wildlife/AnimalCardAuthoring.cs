@@ -13,11 +13,16 @@ public class AnimalCardAuthoring : MonoBehaviour
     public const string WingsDownFrame = "WingsDown";
     public const string GrazeFrame = "Graze";
 
+    // In front of the frame's name, as in 'Wolf FrontStand'. The side view has none.
+    public const string FrontView = "Front";
+    public const string AwayView = "Away";   // from behind at an angle, walking off to the right
+    public const string BackView = "Back";
+
     [Tooltip("First word of this animal's shapes in the set, such as Wolf for 'Wolf Stand'")] public string animalName;
     [Tooltip("Height of the whole drawing cell. It sets the animal's size")] [Min(0.01f)] public float heightMetres = 1f;
     [Tooltip("Height of the standing animal inside its cell. A dead one is turned over about its middle")] [Min(0.01f)] public float standingHeightMetres = 1f;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<AnimalCardAuthoring>
     {
         public override void Bake(AnimalCardAuthoring authoring)
@@ -26,20 +31,16 @@ public class AnimalCardAuthoring : MonoBehaviour
             if (art == null) return;
 
             DependsOn(art.shapeSet);
-            if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + StandFrame, out int standShapeIndex, out string problem)
-                || !ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + StepAFrame, out int stepAShapeIndex, out problem)
-                || !ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + StepBFrame, out int stepBShapeIndex, out problem))
+            if (!TryFindFrames(art.shapeSet, authoring.animalName + " ", out AnimalFrameShapes sideShapes, out string problem))
             {
                 Debug.LogError("[AnimalCard] '" + authoring.name + "' will not move. " + problem, authoring);
                 return;
             }
 
-            // Only a bird has wings.
-            if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + WingsUpFrame, out int wingsUpShapeIndex, out problem)) wingsUpShapeIndex = stepAShapeIndex;
-            if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + WingsDownFrame, out int wingsDownShapeIndex, out problem)) wingsDownShapeIndex = stepBShapeIndex;
-
-            // Without a head-down frame AnimalPoseSystem tips the standing one.
-            if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + GrazeFrame, out int grazeShapeIndex, out problem)) grazeShapeIndex = standShapeIndex;
+            // An animal drawn only from the side shows that side whichever way it walks.
+            if (!TryFindFrames(art.shapeSet, authoring.animalName + " " + FrontView, out AnimalFrameShapes frontShapes, out problem)) frontShapes = sideShapes;
+            if (!TryFindFrames(art.shapeSet, authoring.animalName + " " + AwayView, out AnimalFrameShapes awayShapes, out problem)) awayShapes = sideShapes;
+            if (!TryFindFrames(art.shapeSet, authoring.animalName + " " + BackView, out AnimalFrameShapes backShapes, out problem)) backShapes = sideShapes;
 
             // NonUniformScale: AnimalPoseSystem draws through PostTransformMatrix.
             Entity entity = GetEntity(TransformUsageFlags.Dynamic | TransformUsageFlags.NonUniformScale);
@@ -48,13 +49,26 @@ public class AnimalCardAuthoring : MonoBehaviour
                 heightMetres = authoring.heightMetres,
                 standingHeightMetres = authoring.standingHeightMetres,
                 facing = 1f,
-                standShapeIndex = standShapeIndex,
-                stepAShapeIndex = stepAShapeIndex,
-                stepBShapeIndex = stepBShapeIndex,
-                wingsUpShapeIndex = wingsUpShapeIndex,
-                wingsDownShapeIndex = wingsDownShapeIndex,
-                grazeShapeIndex = grazeShapeIndex,
+                view = AnimalView.Side,
+                sideShapes = sideShapes,
+                frontShapes = frontShapes,
+                awayShapes = awayShapes,
+                backShapes = backShapes,
             });
+        }
+
+        private static bool TryFindFrames(ShapeSetAsset shapeSet, string namesStartWith, out AnimalFrameShapes shapes, out string problem)
+        {
+            shapes = default;
+            if (!ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + StandFrame, out shapes.stand, out problem)
+                || !ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + StepAFrame, out shapes.stepA, out problem)
+                || !ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + StepBFrame, out shapes.stepB, out problem)) return false;
+
+            // Only a bird has wings, and without a head-down frame AnimalPoseSystem tips the standing one.
+            if (!ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + WingsUpFrame, out shapes.wingsUp, out string _)) shapes.wingsUp = shapes.stepA;
+            if (!ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + WingsDownFrame, out shapes.wingsDown, out string _)) shapes.wingsDown = shapes.stepB;
+            if (!ShapeSetValidation.TryResolveShape(shapeSet, namesStartWith + GrazeFrame, out shapes.graze, out string _)) shapes.graze = shapes.stand;
+            return true;
         }
     }
 }

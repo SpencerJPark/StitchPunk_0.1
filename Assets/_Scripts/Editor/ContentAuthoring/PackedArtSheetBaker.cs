@@ -10,7 +10,8 @@ public static class PackedArtSheetBaker
     private const string LitShaderPath = "Packages/com.dotsanimationtoolkit/Shaders/ToolkitShapeSetLit.shadergraph";
 
     // The flipbook's slices get the names in order, left to right and top to bottom. Null when it fails, with the reason logged.
-    public static FlipbookAsset BakeDistanceFieldSheet(string sourceSheetPath, int sheetColumns, int sheetRows, string[] sliceNames)
+    // Compressed takes a quarter of the memory and suits a sheet with many slices.
+    public static FlipbookAsset BakeDistanceFieldSheet(string sourceSheetPath, int sheetColumns, int sheetRows, string[] sliceNames, bool compressed = false)
     {
         TextureImporter importer = AssetImporter.GetAtPath(sourceSheetPath) as TextureImporter;
         if (importer == null)
@@ -40,6 +41,14 @@ public static class PackedArtSheetBaker
         {
             Debug.LogError("[PackedArtSheet] " + bakeError);
             return null;
+        }
+
+        // The bake always writes an uncompressed texture, so this comes after it.
+        TextureImporter bakedImporter = AssetImporter.GetAtPath(bakedPath) as TextureImporter;
+        if (compressed && bakedImporter != null)
+        {
+            bakedImporter.textureCompression = TextureImporterCompression.CompressedHQ;
+            bakedImporter.SaveAndReimport();
         }
 
         FlipbookAsset flipbook = FlipbookDistanceFieldBuilder.ConfigureFlipbookForBakedGrid(bakedPath, null);

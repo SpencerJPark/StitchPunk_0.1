@@ -882,7 +882,13 @@ public static class ConstGameData
         public const float PREDATORS_AGAIN_AFTER_SECONDS = 150f;
         public const float BEAR_CHANCE = 0.35f;              // otherwise the next predators are a wolf pack
 
-        // AnimalPoseSystem
+        // AnimalPoseSystem. Degrees the animal has turned from facing the camera; 90 is straight across the screen.
+        public const float FRONT_VIEW_WITHIN_DEGREES = 25f;
+        public const float SIDE_VIEW_WITHIN_DEGREES = 110f;
+        public const float AWAY_VIEW_WITHIN_DEGREES = 155f;
+        public const float VIEW_HOLDS_PAST_EDGE_DEGREES = 6f;
+        public const float HEAD_ON_SQUASH_PER_TILT_RADIAN = 0.35f;
+        public const float HEAD_ON_LUNGE_GROWTH = 0.15f;
         public const float RUN_TILT_RADIANS = 0.16f;
         public const float WALK_TILT_RADIANS = 0.05f;
         public const float FLAPS_PER_SECOND = 5.5f;

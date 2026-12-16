@@ -13,6 +13,21 @@ public static class WildlifeRules
         return timeOfDay01 >= ConstGameData.Wildlife.NIGHT_STARTS_01 || timeOfDay01 < ConstGameData.Wildlife.NIGHT_ENDS_01;
     }
 
+    // The same six directions as a character: front, back, and two on each side that share a drawing. Walking straight across the screen is the side view.
+    // The current view holds a little past its edge, or an animal walking along one would flicker between two.
+    public static AnimalView ChooseView(float3 heading, float3 cameraRight, float3 flatCameraForward, AnimalView currentView)
+    {
+        float degreesFromFacingCamera = math.degrees(math.atan2(math.abs(math.dot(heading, cameraRight)), -math.dot(heading, flatCameraForward)));
+        if (degreesFromFacingCamera < ViewEdge(ConstGameData.Wildlife.FRONT_VIEW_WITHIN_DEGREES, currentView <= AnimalView.Front)) return AnimalView.Front;
+        if (degreesFromFacingCamera < ViewEdge(ConstGameData.Wildlife.SIDE_VIEW_WITHIN_DEGREES, currentView <= AnimalView.Side)) return AnimalView.Side;
+        return degreesFromFacingCamera < ViewEdge(ConstGameData.Wildlife.AWAY_VIEW_WITHIN_DEGREES, currentView <= AnimalView.Away) ? AnimalView.Away : AnimalView.Back;
+    }
+
+    private static float ViewEdge(float edgeDegrees, bool isOnTheNearSide)
+    {
+        return edgeDegrees + (isOnTheNearSide ? 1f : -1f) * ConstGameData.Wildlife.VIEW_HOLDS_PAST_EDGE_DEGREES;
+    }
+
     // A pack goes for a lone player at night, or for whoever hurt it. Company keeps it off either way.
     public static bool WolvesDareAttack(bool isNight, bool wasHurt, int companyCount)
     {

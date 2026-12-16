@@ -41,6 +41,8 @@ The shop belonged to the wagon: E anywhere along a parked wagon opened a panel w
 
 - A wagon placed in a scene with no `TravellingCaravanSettings` stays parked for good, which is the cheapest stand-in for a shop. It needs `UnitDataLibrary` and `WorldClock` in the scene for its crew to appear, and a `CaravanShopUI` object. It never restocks (that needs a town or city stop), and its trader says they are not planning to leave.
 - A shopkeeper needs goods that are not on a wagon. `CaravanCargo`, `CaravanShopRequest` and `CaravanShopOpen` are already separate from driving; the ties left are the `TravellingCaravan` phase and crew kind that `CaravanShopSystem` and `CaravanShopUI` read, and the crew slots `CaravanTalkSystem` searches.
-- **IT-Q1:** should a story conversation (`DialogueSequenceSO`) be able to open a shop, so a named shopkeeper has written lines? Recommended: yes, through a dialogue event.
-- **IT-Q2:** does a storefront sell to the player, or does the player run it and sell to walk-in customers?
-- **IT-Q3:** do people have names? They are "Trader" and "Traveller" now.
+Owner's answers, 2026-12-16 (next after the animals):
+
+- **IT-Q1:** may a story conversation (`DialogueSequenceSO`) open a shop? "Yes." Planned as a dialogue event.
+- **IT-Q2:** does a storefront sell to the player, or does the player run it? "Both." Their picks on the player's own: a fixed shop in a town that the player takes over (not a camp building, not the caravan), served by the player or an assigned minion.
+- **IT-Q3:** do people have names? "Yes." They are "Trader" and "Traveller" now.

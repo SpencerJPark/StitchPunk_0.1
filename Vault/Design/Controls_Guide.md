@@ -25,7 +25,7 @@ The owner handed the control scheme to Claude on 2026-12-12 ("I trust you fully 
 | Reload | RB | R |
 | Pistol / Blunderbuss / Rifle | D-pad up / right / left | 1 / 2 / 3 (the mouse wheel stays camera zoom) |
 | Reviver | D-pad down (tap) | 4 |
-| Bandage (hold about 1 s; a hit interrupts it) | D-pad down (hold) | H (hold) |
+| Bandage or eat food (hold about 1 s; a hit interrupts it) | D-pad down (hold) | H (hold) |
 | Interact / pick up | Y (tap) | E |
 | Drop held item | Y (hold) | G |
 | Throw held rock | RT | Right mouse |

@@ -68,7 +68,7 @@ Keep this file current: add a row when you add a request component; delete the r
 | `RestRequest` (enableable, workstation entity) | `WorkstationMenuUI` Rest button | `PlayerRestSystem` (heals the owner player to full; no clock advance) |
 | `CraftAmmoRequest {ammo, batches}` (enableable, workstation entity) | `WorkstationMenuUI` ammo buttons | `WorkstationCraftSystem` (spends `scrapPerAmmoBatch` ScrapMetal per batch, adds ammo to the owner's ledger) |
 | `InstallLightningRodRequest` (enableable, workstation/caravan entity) | `WorkstationMenuUI` lightning rod button | `LightningRodSystem` (`BuildingsSystemGroup`): spends `WeatherLibrarySO.lightningRodScrapCost` ScrapMetal once and enables `LightningRod` (baked disabled; saved through `CaravanUpgradeSnapshot` on GameData) |
-| `HealRequest` (bandage, food) | `PlayerBandageSystem`, food use | `HealRequestSystem` (HealthSystemGroup) |
+| `HealRequest` (bandage, `ResourceType.Food`, food items) | `PlayerBandageSystem`, food use | `HealRequestSystem` (HealthSystemGroup) |
 | `OnOrderPlayerInput` / `OnSquadSelectPlayerInput` (on Player) | `PlayerInputManager` poll (one-frame presses, expired at the top of each poll) | `SquadCommandManager` |
 | `CommandFeedback` (main-thread static bridge, not ECS) | `SquadCommandManager`, `UnitSelectionManager` | `CommandFeedbackToastUI`, `CommandTargetMarkerPresenter` |
 | `OrderMarks` (main-thread static bridge, not ECS) | `UnitSelectionManager` after each right-click order | `OrderMarkPresenter` (ring + word until the units arrive, raider arrow) |

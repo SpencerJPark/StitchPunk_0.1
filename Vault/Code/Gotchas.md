@@ -1119,3 +1119,8 @@ are on (the director created the worktree with its final name). Move to a tempor
   `SelectionColor` pointed at `_SelectionColor` while its `Selected` material is URP/Lit, so every ring colour ever written (by order
   type, then by squad) drew as the material's blue. URP/Lit's per-instance colour is `_BaseColor`. Check the live material
   (`RenderMeshArray.GetMaterial(MaterialMeshInfo)` then `HasProperty`) before trusting a colour that is "set" in the component.
+
+## Adding a field to an `IPersist` struct throws away what old saves held in it (2026-12-16)
+
+`SaveSerialization.ApplyEntity` skips a component whose saved size differs, with only a warning. One new `int` on `PlayerResourcesSnapshot` would have emptied every stock in every existing save.
+Mark the struct `IPersistMayGrow` and add fields **at the end only**: the saved part loads and the new fields start at zero.

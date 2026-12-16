@@ -14,8 +14,8 @@ public static class WildlifeArtBuilder
     private const string ShapeSetPath = ArtFolder + "/WildlifeSet.asset";
     private const string PrefabFolder = "Assets/Prefabs/Wildlife";
 
-    private const int SheetColumns = 5;
-    private const int SheetRows = 5;
+    private const int SheetColumns = 9;
+    private const int SheetRows = 10;
     private const int OutlinePointBudget = 24;
     private const float OutlinePaddingPixels = 3f;
 
@@ -43,6 +43,9 @@ public static class WildlifeArtBuilder
         "Deer " + AnimalCardAuthoring.GrazeFrame, "Rabbit " + AnimalCardAuthoring.GrazeFrame,
     };
 
+    // Then every animal's frames again for each of these, with the head-down frame after the steps.
+    private static readonly string[] OtherViews = { AnimalCardAuthoring.FrontView, AnimalCardAuthoring.AwayView, AnimalCardAuthoring.BackView };
+
     [MenuItem("Stitch Punk/Content Authoring/Wildlife/Rebuild Art")]
     private static void RebuildFromMenu()
     {
@@ -68,7 +71,17 @@ public static class WildlifeArtBuilder
         }
 
         sliceNames.AddRange(LaterSliceNames);
-        FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, sliceNames.ToArray());
+        foreach (string viewName in OtherViews)
+        {
+            foreach (AnimalArt animal in Animals)
+            {
+                foreach (string frameName in animal.frameNames) sliceNames.Add(animal.name + " " + viewName + frameName);
+                bool hasGrazeDrawing = System.Array.IndexOf(LaterSliceNames, animal.name + " " + AnimalCardAuthoring.GrazeFrame) >= 0;
+                if (hasGrazeDrawing) sliceNames.Add(animal.name + " " + viewName + AnimalCardAuthoring.GrazeFrame);
+            }
+        }
+
+        FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, sliceNames.ToArray(), true);
         if (flipbook == null) return false;
 
         CutoutAsset cutout = LoadOrTraceCutout(flipbook, sliceNames, retraceOutlines);

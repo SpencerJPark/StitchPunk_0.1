@@ -15,3 +15,6 @@ public enum AnimalActivity : byte
     Recovering,
     Dead,
 }
+
+// Which side of an animal the camera sees, in the order it turns from facing the camera to facing away (WildlifeRules.ChooseView compares them).
+public enum AnimalView : byte { Front, Side, Away, Back }

@@ -23,8 +23,10 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - **WL-D4 Birds cannot be hit.** Shots ignore height, so a bird with health would stop bullets from the sky.
 - **WL-D5 Predators are their own faction** (`FactionType.Predators`), on the zombies' attack list. Harmless animals have none.
 - **WL-D8 They only start fights with the player.** A bear must not wander into camp and eat zombies the player paid for while they are away. Zombies told to defend still attack predators in reach, and then it is a fair fight.
-- **WL-D6 No loot yet.** A dead animal lies on its back for 30 seconds, then goes. Whether carcasses become bodies, food or hides is the owner's call.
-- **WL-D7 Drawn frames, one draw.** Every animal has three frames (stand, step A stretched out, step B feet gathered) and the bird two more (wings up, wings down), and the deer and rabbit a head-down one for grazing, all in one shape set. Code picks the frame and adds the hops and tilts. Drawn by a script; replace `Wildlife.png` to repaint them.
+- **WL-D6 Dead animals give Food** (owner, 2026-12-16: "Food resource"). A carcass lies there for 90 seconds. Hold E to butcher it: rabbit and squirrel 1, wolf 2, deer 3, bear 5, at the usual 2 seconds each. The squad's gather order works on it too, and a zombie carries the whole animal in one trip. It becomes a `ResourceNode` only at death (`CarcassFoodSystem`), so a living animal is never something to gather.
+- **WL-D9 Food only heals the player** (owner's pick, 2026-12-16; not trade goods, not a need of the living). It shares the bandage's hold button: one food is half a heart, a bandage a whole one. The button takes a bandage when a whole heart or more is missing, otherwise food, or whichever there is (`HealingSupplyRules`).
+- **WL-D10 Six directions, like a character** (owner, 2026-12-16: "also give them the 6 directions characters need"). Four drawn views, the side and the away view mirrored: front, side, away (from behind at an angle), back. `WildlifeRules.ChooseView` picks one from the heading, with a little hold at each edge. Dead and climbing animals always show the side.
+- **WL-D7 Drawn frames, one draw.** In each of the four views an animal has three frames (stand, step A stretched out, step B feet gathered), the bird two more (wings up, wings down), and the deer and rabbit a head-down one for grazing: 88 drawings, all in one shape set. Code picks the frame and adds the hops and tilts. Drawn by a script; replace `Wildlife.png` to repaint them.
 
 ## Where it lives
 
@@ -33,9 +35,14 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - Art: `Assets/Art/Wildlife`, built by `WildlifeArtBuilder` (notes in `Vault/Code/Editor.md`).
 - Prefabs: `Assets/Prefabs/Wildlife`. A scene gets animals by having a `WildlifeAuthoring` object; only `OpenWorldSlice_Sub` does.
 
+## Open for the owner
+
+- **WL-Q1** Food takes no caravan space, like bandages and ammunition. Should it count towards the 60 instead?
+- **WL-Q2** Every other bulky resource has its own store. Does food need one?
+
 ## Not done
 
-- Sounds and loot.
+- Sounds (owner, 2026-12-16: eventually).
 - Animals do not walk round obstacles: a blocked one turns and tries another way.
 - Wolves and bears ignore raiders and rival zombies.
 - Deer and rabbits outrun wolves, so in the open a hunt ends in an escape.

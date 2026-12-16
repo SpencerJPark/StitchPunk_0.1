@@ -29,13 +29,23 @@ public struct AnimalCard : IComponentData
 {
     public float heightMetres;          // of the whole drawing cell; a shape is one unit high
     public float standingHeightMetres;  // of the animal inside it
-    public float facing;                // 1 = drawn as painted (facing right), -1 = mirrored, between = turning round
-    public int standShapeIndex;
-    public int stepAShapeIndex;         // stretched out
-    public int stepBShapeIndex;         // feet gathered under the body
-    public int wingsUpShapeIndex;       // the same as the steps for anything without wings
-    public int wingsDownShapeIndex;
-    public int grazeShapeIndex;         // head down; the same as the stand for an animal without that drawing
+    public float facing;                // 1 = drawn as painted (facing right), -1 = mirrored, between = turning round. Front and back look the same either way
+    public AnimalView view;             // which side of the animal the camera sees
+    public AnimalFrameShapes sideShapes;
+    public AnimalFrameShapes frontShapes;
+    public AnimalFrameShapes awayShapes;
+    public AnimalFrameShapes backShapes;
+}
+
+// One view's drawings, as shape indices.
+public struct AnimalFrameShapes
+{
+    public int stand;
+    public int stepA;      // stretched out
+    public int stepB;      // feet gathered under the body
+    public int wingsUp;    // the same as the steps for anything without wings
+    public int wingsDown;
+    public int graze;      // head down; the same as the stand for an animal without that drawing
 }
 
 // Singleton from WildlifeAuthoring with its WildlifePrefab buffer. No singleton in the scene = no animals.
