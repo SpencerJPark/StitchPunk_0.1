@@ -10,7 +10,7 @@ Birds, rabbits, squirrels, deer, wolves and a bear that live in the world outsid
 | Rabbits | 2 groups of 1–3 | Graze and hop. Zigzag when they run. |
 | Squirrels | 2 groups of 1–2 | Live by a tree and run up it when frightened. Come down after a few quiet seconds, or when the tree is felled. |
 | Deer | 1 herd of 2–4 | Look up at 19 m, bolt at 12 m, and the whole herd goes. |
-| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then takes turns to charge. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
+| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then charges one at a time. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
 | Bear | one, now and then | Ignores you until you are within 7 m, stands and stares for 1.7 seconds, then charges. Gives up beyond 17 m or after 7 seconds without reaching you. |
 
 Wolves and the bear rear back for half a second before a bite. Stepping back makes it miss, and it can be parried.
@@ -22,6 +22,7 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - **WL-D3 Harmless animals are ignored by aim assist** (`AimAssistIgnored`), so a deer never pulls a shot meant for a raider. They can still be hit on purpose.
 - **WL-D4 Birds cannot be hit.** Shots ignore height, so a bird with health would stop bullets from the sky.
 - **WL-D5 Predators are their own faction** (`FactionType.Predators`), on the zombies' attack list. Harmless animals have none.
+- **WL-D8 They only start fights with the player.** A bear must not wander into camp and eat zombies the player paid for while they are away. Zombies told to defend still attack predators in reach, and then it is a fair fight.
 - **WL-D6 No loot yet.** A dead animal lies on its back for 30 seconds, then goes. Whether carcasses become bodies, food or hides is the owner's call.
 - **WL-D7 Art is a placeholder**: one painted card per animal (two for birds), moved in code: hops, tilts, flapping.
 

@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalAuthoring
   kind: 3
-  health: 60
+  health: 30
 --- !u!1 &4378146482637408035
 GameObject:
   m_ObjectHideFlags: 0

@@ -156,6 +156,32 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void ABearLeavesZombiesAloneUntilItIsHurt()
+        {
+            Entity bear = CreateAnimal(AnimalKind.Bear, float3.zero, 200, 1);
+            Entity minion = entityManager.CreateEntity(typeof(UnitData), typeof(Minion), typeof(LocalTransform));
+            entityManager.SetComponentData(minion, LocalTransform.FromPosition(new float3(4f, 0f, 0f)));
+            Tick(4f);
+            Assert.AreEqual(Entity.Null, AnimalOf(bear).quarry);
+
+            entityManager.SetComponentData(bear, new Health { healthAmount = 190, healthAmountMax = 200 });
+            Tick(0.2f);
+            Assert.AreEqual(minion, AnimalOf(bear).quarry);
+        }
+
+        [Test]
+        public void ABearLosesInterestInAFallenPlayer()
+        {
+            Entity bear = CreateAnimal(AnimalKind.Bear, float3.zero, 200, 1);
+            StartCharging(bear);
+            MovePlayer(new float3(4f, 0f, 0f));
+            entityManager.AddComponentData(player, new Health { healthAmount = 0, healthAmountMax = 6 });
+            Tick(1f);
+            Assert.AreEqual(AnimalActivity.Resting, AnimalOf(bear).activity);
+            Assert.AreEqual(Entity.Null, AnimalOf(bear).quarry);
+        }
+
+        [Test]
         public void SteppingBackDuringTheTellMakesABiteMiss()
         {
             Entity bear = CreateAnimal(AnimalKind.Bear, float3.zero, 300, 1);

@@ -35,7 +35,7 @@ public partial struct AnimalBiteSystem : ISystem
                 targetEntity = biteTarget,
                 sourceEntity = entity,
                 damageSource = DamageSource.Claw,
-                damageAmount = ConstGameData.Wildlife.BITE_DAMAGE,
+                damageAmount = ConstGameData.Wildlife.TraitsOf(animal.ValueRO.kind).biteDamage,
                 distance = math.distance(targetPosition, transform.ValueRO.Position),
                 ragdollForce = 1f,
                 launchForceX = 2f,

@@ -791,11 +791,11 @@ public static class ConstGameData
                         groupSizeMin = 2, groupSizeMax = 4, groupsNearPlayer = 1 };
                 case AnimalKind.Wolf:
                     return new AnimalTraits { walkSpeed = 1.7f, runSpeed = 6.2f, sightMetres = 24f, fleeMetres = 15f, wanderMetres = 14f,
-                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f,
+                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15,
                         groupSizeMin = 3, groupSizeMax = 4, groupsNearPlayer = 1 };
                 default:
                     return new AnimalTraits { walkSpeed = 1.2f, runSpeed = 5.6f, sightMetres = 16f, fleeMetres = 7f, wanderMetres = 14f,
-                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f,
+                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25,
                         groupSizeMin = 1, groupSizeMax = 1, groupsNearPlayer = 1 };
             }
         }
@@ -856,7 +856,6 @@ public static class ConstGameData
         public const float BITE_WIND_UP_SECONDS = 0.5f;
         public const float BITE_RECOVER_SECONDS = 1.3f;
         public const float BITE_REACH_EXTRA_METRES = 0.7f;   // stepping back during the tell makes it miss
-        public const int BITE_DAMAGE = 40;                   // the player always loses half hearts by their own rules
 
         // WildlifeSpawnSystem
         public const double SPAWN_PASS_SECONDS = 2.0;

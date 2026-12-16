@@ -46,7 +46,7 @@ public partial struct WildlifeBehaviourSystem : ISystem
         NativeList<AnimalSighting> animals = new NativeList<AnimalSighting>(64, state.WorldUpdateAllocator);
         NativeList<float3> gunshots = new NativeList<float3>(8, state.WorldUpdateAllocator);
 
-        state.Dependency = new SightPeopleJob { people = people, minionLookup = minionLookup, playerLookup = playerLookup }.Schedule(state.Dependency);
+        state.Dependency = new SightPeopleJob { people = people, healthLookup = healthLookup, minionLookup = minionLookup, playerLookup = playerLookup }.Schedule(state.Dependency);
         state.Dependency = new SightAnimalsJob { animals = animals, deadLookup = deadLookup }.Schedule(state.Dependency);
         state.Dependency = new HearGunshotsJob { gunshots = gunshots }.Schedule(state.Dependency);
 
@@ -86,6 +86,7 @@ public struct PersonSighting
 {
     public Entity entity;
     public float3 position;
+    public bool isPlayer;
     public bool isOnPlayerSide;
 }
 
@@ -108,17 +109,22 @@ public struct AnimalSighting
 public partial struct SightPeopleJob : IJobEntity
 {
     public NativeList<PersonSighting> people;
+    [ReadOnly] public ComponentLookup<Health> healthLookup;
     [ReadOnly] public ComponentLookup<Minion> minionLookup;
     [ReadOnly] public ComponentLookup<Player> playerLookup;
 
     private void Execute(Entity entity, in LocalTransform transform)
     {
+        // A fallen player has no Dead switched on: game over is its own state.
+        if (healthLookup.TryGetComponent(entity, out Health health) && health.healthAmount <= 0) return;
+        bool isPlayer = playerLookup.HasComponent(entity);
         people.Add(new PersonSighting
         {
             entity = entity,
             position = transform.Position,
+            isPlayer = isPlayer,
             // Every unit carries Minion; it is switched on only for the player's own.
-            isOnPlayerSide = playerLookup.HasComponent(entity)
+            isOnPlayerSide = isPlayer
                 || (minionLookup.HasComponent(entity) && minionLookup.IsComponentEnabled(entity)),
         });
     }
@@ -545,7 +551,9 @@ public partial struct AnimalBehaviourJob : IJobEntity
         bool isBusy = animal.activity == AnimalActivity.Recovering || animal.activity == AnimalActivity.Fleeing;
         if (isBusy && animal.activitySecondsLeft > 0f) return;
 
-        bool sawSomeone = FindNearestPlayerSide(position, out PersonSighting person, out float personDistance);
+        // Predators only pick fights with the player. A zombie has to hurt one first, or get mixed up in a fight already going on.
+        bool isInAFight = wasHurt || TryFindPerson(animal.quarry, out PersonSighting _);
+        bool sawSomeone = FindNearestPlayerSide(position, !isInAFight, out PersonSighting person, out float personDistance);
         if (animal.kind == AnimalKind.Bear)
         {
             if (sawSomeone && ThinkAsBear(ref animal, in traits, in person, personDistance, position, wasHurt)) return;
@@ -593,12 +601,13 @@ public partial struct AnimalBehaviourJob : IJobEntity
                 StalkOrCharge(entity, ref animal, in person, position);
                 return true;
             }
-            if (personDistance < ConstGameData.Wildlife.WOLF_KEEPS_AWAY_METRES)
-            {
-                animal.quarry = Entity.Null;
-                RunAway(ref animal, position, person.position);
-                return true;
-            }
+        }
+        if (FindNearestPlayerSide(position, false, out PersonSighting nearest, out float nearestDistance)
+            && nearestDistance < ConstGameData.Wildlife.WOLF_KEEPS_AWAY_METRES)
+        {
+            animal.quarry = Entity.Null;
+            RunAway(ref animal, position, nearest.position);
+            return true;
         }
         if (isAfterPerson) animal.quarry = Entity.Null;
         return HuntPrey(ref animal, position);
@@ -726,13 +735,13 @@ public partial struct AnimalBehaviourJob : IJobEntity
         return false;
     }
 
-    private bool FindNearestPlayerSide(float3 position, out PersonSighting nearest, out float nearestDistance)
+    private bool FindNearestPlayerSide(float3 position, bool onlyThePlayer, out PersonSighting nearest, out float nearestDistance)
     {
         nearest = default;
         nearestDistance = float.MaxValue;
         for (int personIndex = 0; personIndex < people.Length; personIndex++)
         {
-            if (!people[personIndex].isOnPlayerSide) continue;
+            if (!people[personIndex].isOnPlayerSide || (onlyThePlayer && !people[personIndex].isPlayer)) continue;
             float distance = math.distance(people[personIndex].position.xz, position.xz);
             if (distance >= nearestDistance) continue;
             nearestDistance = distance;
