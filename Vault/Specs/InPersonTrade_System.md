@@ -41,6 +41,9 @@ The shop belonged to the wagon: E anywhere along a parked wagon opened a panel w
 
 - A wagon placed in a scene with no `TravellingCaravanSettings` stays parked for good, which is the cheapest stand-in for a shop. It needs `UnitDataLibrary` and `WorldClock` in the scene for its crew to appear, and a `CaravanShopUI` object. It never restocks (that needs a town or city stop), and its trader says they are not planning to leave.
 - A shopkeeper needs goods that are not on a wagon. `CaravanCargo`, `CaravanShopRequest` and `CaravanShopOpen` are already separate from driving; the ties left are the `TravellingCaravan` phase and crew kind that `CaravanShopSystem` and `CaravanShopUI` read, and the crew slots `CaravanTalkSystem` searches.
+
+The shops now have their own spec: [`Shops_System.md`](Shops_System.md).
+
 Owner's answers, 2026-12-16 (next after the animals):
 
 - **IT-Q1:** may a story conversation (`DialogueSequenceSO`) open a shop? "Yes." Planned as a dialogue event.
