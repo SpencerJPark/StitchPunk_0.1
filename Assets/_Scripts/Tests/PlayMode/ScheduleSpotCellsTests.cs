@@ -32,7 +32,7 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void ScheduledSpot_IsFoundUnderItsCellAndBlock_AndUnscheduledSpotIsNot()
+        public void ScheduledSpot_IsFoundUnderItsCellAndBlock_AndUnscheduledSpotAndHeldPostAreNot()
         {
             EntityManager entityManager = testWorld.EntityManager;
 
@@ -57,6 +57,10 @@ namespace StitchPunk.Tests.PlayMode
             entityManager.SetComponentData(chair, LocalTransform.FromPosition(stallPosition));
             entityManager.SetComponentData(chair, new Interaction { action = ActionType.Sit });
 
+            Entity heldPost = entityManager.CreateEntity(typeof(LocalTransform), typeof(Interaction), typeof(HeroPost));
+            entityManager.SetComponentData(heldPost, LocalTransform.FromPosition(stallPosition));
+            entityManager.SetComponentData(heldPost, new Interaction { action = ActionType.WorkAtPost });
+
             SystemHandle systemHandle = testWorld.GetOrCreateSystem<InteractionSpatialHashSystem>();
             systemHandle.Update(testWorld.Unmanaged);
             entityManager.CompleteAllTrackedJobs();
@@ -67,14 +71,17 @@ namespace StitchPunk.Tests.PlayMode
 
             bool stallFound = false;
             bool chairFound = false;
+            bool heldPostFound = false;
             foreach (Entity found in registry.scheduleSpotCells.GetValuesForKey(new SpatialScheduleKey(cell, ScheduleBlock.Work)))
             {
                 if (found == stall) stallFound = true;
                 if (found == chair) chairFound = true;
+                if (found == heldPost) heldPostFound = true;
             }
 
             Assert.IsTrue(stallFound, "the Work stall must be registered under (cell, Work)");
             Assert.IsFalse(chairFound, "a spot with no schedule block must not be registered");
+            Assert.IsFalse(heldPostFound, "a post with a holder must not be offered to anyone else");
             Assert.AreEqual(0, registry.scheduleSpotCells.CountValuesForKey(new SpatialScheduleKey(cell, ScheduleBlock.Eat)));
             Assert.AreEqual(1, registry.scheduleSpotCells.Count());
         }
