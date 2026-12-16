@@ -31,7 +31,7 @@ namespace StitchPunk.Tests.PlayMode
 
             player = entityManager.CreateEntity(typeof(Player), typeof(LocalTransform), typeof(Target), typeof(PlayerTalkTarget),
                 typeof(OnInteractPlayerInput), typeof(DrivingCaravan), typeof(WorkstationMounted));
-            entityManager.SetComponentData(player, LocalTransform.FromPosition(0f, 0f, 3f));
+            entityManager.SetComponentData(player, LocalTransform.FromPosition(0f, 0f, 2.6f));
             entityManager.SetComponentEnabled<Target>(player, false);
             entityManager.SetComponentEnabled<DrivingCaravan>(player, false);
             entityManager.SetComponentEnabled<WorkstationMounted>(player, false);
@@ -47,7 +47,8 @@ namespace StitchPunk.Tests.PlayMode
             keeper = entityManager.CreateEntity(typeof(HouseholdMember), typeof(Resident), typeof(LocalTransform), typeof(Dead), typeof(PlayerUnitBrain));
             entityManager.SetComponentData(keeper, new HouseholdMember { householdId = 3, isPostHolder = true });
             entityManager.SetComponentData(keeper, new Resident { workSpotId = SpotId });
-            entityManager.SetComponentData(keeper, LocalTransform.FromPosition(0.5f, 0f, 0f));
+            // Behind the counter, which lies between them and the player.
+            entityManager.SetComponentData(keeper, LocalTransform.FromPosition(0f, 0f, -1f));
             entityManager.SetComponentEnabled<Dead>(keeper, false);
             entityManager.SetComponentEnabled<PlayerUnitBrain>(keeper, false);
         }
@@ -71,6 +72,26 @@ namespace StitchPunk.Tests.PlayMode
             RunServiceAt(0, hour);
 
             Assert.AreEqual(serves ? keeper : Entity.Null, entityManager.GetComponentData<ShopCounter>(counter).server);
+        }
+
+        [TestCase(12f, AIPriorityTier.Ambient, ActionType.Wander, true, true)]
+        [TestCase(12f, AIPriorityTier.Engage, ActionType.Wander, true, false)]
+        [TestCase(12f, AIPriorityTier.Ambient, ActionType.WorkAtPost, true, false)]
+        [TestCase(20f, AIPriorityTier.Ambient, ActionType.Wander, false, false)]
+        public void AbsentKeeperIsCalledInDuringOpeningHours_UnlessBusyWithSomethingUrgentOrOnTheWay(
+            float hour, int priority, ActionType action, bool wakes, bool interrupts)
+        {
+            entityManager.SetComponentData(keeper, LocalTransform.FromPosition(30f, 0f, 0f));
+            entityManager.AddComponentData(keeper, new StateMachine { action = action, activeBehavior = BehaviorType.Wander, activePriority = priority });
+            entityManager.AddComponent<TierPromotionRequest>(keeper);
+            entityManager.SetComponentEnabled<TierPromotionRequest>(keeper, false);
+            entityManager.AddComponent<ActionInterruptRequest>(keeper);
+            entityManager.SetComponentEnabled<ActionInterruptRequest>(keeper, false);
+
+            RunServiceAt(0, hour);
+
+            Assert.AreEqual(wakes, entityManager.IsComponentEnabled<TierPromotionRequest>(keeper));
+            Assert.AreEqual(interrupts, entityManager.IsComponentEnabled<ActionInterruptRequest>(keeper));
         }
 
         [Test]
@@ -147,7 +168,7 @@ namespace StitchPunk.Tests.PlayMode
         {
             entityManager.SetComponentData(clock, new WorldClock
             {
-                secondsPerDay = SecondsPerDay, timeOfDay01 = hour / 24f, totalWorldSeconds = (worldDay + hour / 24f) * SecondsPerDay,
+                secondsPerDay = SecondsPerDay, timeOfDay01 = hour / 24f, weekNumber = 1, dayOfWeek = worldDay,
             });
             testWorld.GetOrCreateSystem<ShopServiceSystem>().Update(testWorld.Unmanaged);
             entityManager.CompleteAllTrackedJobs();

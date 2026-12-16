@@ -304,6 +304,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
       insertIndex: -1
       addedObject: {fileID: 55052637}
+    - targetCorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 55052638}
   m_SourcePrefab: {fileID: 100100000, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
 --- !u!1 &55052636 stripped
 GameObject:
@@ -328,6 +331,19 @@ MonoBehaviour:
   familyRoleIndex: 3
   minimumFamilySize: 1
   maximumFamilySize: 3
+--- !u!114 &55052638
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 55052636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8994611a03bd583b98136dcf0edda43d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::ShopCounterAuthoring
+  shop: {fileID: 11400000, guid: a9e54e514b095a03827b3158ca531a17, type: 2}
 --- !u!1001 &75076484
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2613,6 +2629,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
       insertIndex: -1
       addedObject: {fileID: 751764243}
+    - targetCorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 751764244}
   m_SourcePrefab: {fileID: 100100000, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
 --- !u!1 &751764242 stripped
 GameObject:
@@ -2637,6 +2656,19 @@ MonoBehaviour:
   familyRoleIndex: 3
   minimumFamilySize: 1
   maximumFamilySize: 3
+--- !u!114 &751764244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 751764242}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8994611a03bd583b98136dcf0edda43d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::ShopCounterAuthoring
+  shop: {fileID: 11400000, guid: b57e27df768b5995a38abe6b167755c4, type: 2}
 --- !u!1 &777654459
 GameObject:
   m_ObjectHideFlags: 0

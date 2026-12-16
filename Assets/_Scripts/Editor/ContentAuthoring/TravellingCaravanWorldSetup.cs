@@ -499,13 +499,15 @@ namespace StitchPunk.Editor.ContentAuthoring
             {
                 if (candidateDocument.panelSettings != null && candidateDocument.gameObject.scene == mainScene) hudDocument = candidateDocument;
             }
-            if (hudDocument == null) return false;
+            // Market Street has no HUD of its own to copy from.
+            PanelSettings panelSettings = hudDocument != null ? hudDocument.panelSettings : AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/CampLoop/CampLoopPanelSettings.asset");
+            if (panelSettings == null) return false;
 
             GameObject panelObject = new GameObject(ShopPanelObjectName);
             SceneManager.MoveGameObjectToScene(panelObject, mainScene);
             UIDocument panelDocument = panelObject.AddComponent<UIDocument>();
-            panelDocument.panelSettings = hudDocument.panelSettings;
-            panelDocument.sortingOrder = hudDocument.sortingOrder + 5f;
+            panelDocument.panelSettings = panelSettings;
+            panelDocument.sortingOrder = (hudDocument != null ? hudDocument.sortingOrder : 0f) + 5f;
             Component shopPanel = panelObject.AddComponent(shopPanelType);
             SerializedObject serializedPanel = new SerializedObject(shopPanel);
             serializedPanel.FindProperty("panelDocument").objectReferenceValue = panelDocument;

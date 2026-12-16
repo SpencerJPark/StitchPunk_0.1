@@ -743,8 +743,10 @@ public static class ConstGameData
     {
         // ShopServiceSystem: a keeper this close to their post is serving
         public const float BEHIND_THE_COUNTER_METRES = 2.5f;
-        // ShopTalkSystem: wider than a wagon crew's, so the keeper is reached from across the counter
-        public const float COUNTER_TALK_REACH_METRES = 3.2f;
+        // ShopServiceSystem: how often a keeper who should be serving is called to their post. Shorter than TIER_PROMOTION_HOLD_SECONDS.
+        public const float CALL_KEEPER_INTERVAL_SECONDS = 6f;
+        // ShopTalkSystem: from the counter or whoever serves, whichever is nearer
+        public const float COUNTER_TALK_REACH_METRES = 3f;
     }
 
     public static class Building

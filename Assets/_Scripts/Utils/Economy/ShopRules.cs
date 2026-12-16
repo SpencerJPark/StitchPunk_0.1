@@ -1,5 +1,3 @@
-using Unity.Mathematics;
-
 public static class ShopRules
 {
     public static bool IsOpenAt(float timeOfDay01, float opensAtHour, float closesAtHour)
@@ -8,8 +6,9 @@ public static class ShopRules
         return hour >= opensAtHour && hour < closesAtHour;
     }
 
-    public static int WorldDay(double totalWorldSeconds, float secondsPerDay)
+    // Counts up by one at the start of each day (six in the morning), like CaravanItinerarySystem's day key.
+    public static int WorldDay(in WorldClock worldClock)
     {
-        return (int)math.floor(totalWorldSeconds / math.max(1f, secondsPerDay));
+        return worldClock.weekNumber * 7 + worldClock.dayOfWeek;
     }
 }

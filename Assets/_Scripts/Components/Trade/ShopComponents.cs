@@ -49,6 +49,7 @@ public struct ShopCounter : IComponentData
     public float closesAtHour;
     public Entity server;                // who is behind the counter now; Entity.Null = closed or nobody there (ShopServiceSystem)
     public int restockedOnWorldDay;
+    public float secondsUntilKeeperIsCalled;
 }
 
 // One shop in the save, packed small: GameData has little room left in its chunk.

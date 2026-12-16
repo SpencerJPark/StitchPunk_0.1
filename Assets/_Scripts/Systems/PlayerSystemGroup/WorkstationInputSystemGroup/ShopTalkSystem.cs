@@ -124,11 +124,14 @@ public partial struct ShopTalkSystem : ISystem
         [ReadOnly] public BufferLookup<ThreatEntry> threatLookup;
         public NativeReference<NearestPerson> nearestPerson;
 
-        public void Execute(Entity counterEntity, in ShopCounter counter)
+        public void Execute(Entity counterEntity, in ShopCounter counter, in LocalTransform counterTransform)
         {
             bool isServed = counter.server != Entity.Null;
-            if (!transformLookup.TryGetComponent(isServed ? counter.server : counterEntity, out LocalTransform standingTransform)) return;
-            float metres = math.distance(transformLookup[playerEntity].Position.xz, standingTransform.Position.xz);
+            // To the counter or the keeper, whichever is nearer: they stand behind it, the customer before it.
+            float2 playerPosition = transformLookup[playerEntity].Position.xz;
+            float metres = math.distance(playerPosition, counterTransform.Position.xz);
+            if (isServed && transformLookup.TryGetComponent(counter.server, out LocalTransform serverTransform))
+                metres = math.min(metres, math.distance(playerPosition, serverTransform.Position.xz));
             bool someoneWasFound = nearestPerson.Value.talkTarget.shop != Entity.Null;
             if (metres >= (someoneWasFound ? nearestPerson.Value.metres : ConstGameData.Shops.COUNTER_TALK_REACH_METRES)) return;
             if (isServed && SeesThePlayerAsAThreat(in threatLookup, counter.server, playerEntity)) return;
