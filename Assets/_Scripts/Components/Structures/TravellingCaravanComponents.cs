@@ -101,8 +101,12 @@ public struct CaravanCargoStock : IBufferElementData
     public int pricePaidForOne;
 }
 
-// Enabled while the player has this wagon's panel up (CaravanTakeoverSystem opens it, CaravanShopSystem closes it).
-public struct CaravanShopOpen : IComponentData, IEnableableComponent { }
+// Enabled while the player has this wagon's panel up: CaravanTakeoverSystem opens it from the wagon, CaravanTalkSystem
+// from one of its crew, CaravanShopSystem closes it.
+public struct CaravanShopOpen : IComponentData, IEnableableComponent
+{
+    public Entity speaker;   // the crew member being talked to; Entity.Null = opened from the wagon itself
+}
 
 // Enabled while an unseen NPC wagon slides along its lane in CaravanOffScreenTravelSystem; the real drive skips it, so CaravanDriveSystem and CaravanCrashSystem need not complete dependencies for it.
 public struct CaravanSlidingUnseen : IComponentData, IEnableableComponent { }

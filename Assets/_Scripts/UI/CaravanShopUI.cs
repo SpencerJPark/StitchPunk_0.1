@@ -4,8 +4,9 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 // Placeholder panel for a parked travelling caravan (TravellingCaravans_System.md), built in code so a Rive artboard can
-// replace it. Up while CaravanShopOpen is enabled on a wagon: a trader's goods to buy and sell, and for any crew the
-// two thefts. Every press is a CaravanShopRequest; CaravanShopSystem does the work.
+// replace it. Up while CaravanShopOpen is enabled on a wagon. Opened from the wagon: a trader's goods and the two thefts.
+// Opened by talking to one of the crew (InPersonTrade_System.md): a conversation, with a trader's goods one answer away.
+// Every trade, theft and goodbye is a CaravanShopRequest; CaravanShopSystem does the work.
 public class CaravanShopUI : MonoBehaviour
 {
     private static readonly Color PanelColor = new Color(0.93f, 0.87f, 0.74f, 0.97f);
@@ -18,16 +19,24 @@ public class CaravanShopUI : MonoBehaviour
     private VisualElement panelRoot;
     private Label titleLabel;
     private Label purseLabel;
+    private Label speechLabel;
     private VisualElement goodsList;
+    private VisualElement answerList;
+    private VisualElement theftSection;
     private Button leaveButton;
 
     private EntityQuery openWagonQuery;
     private EntityQuery playerQuery;
+    private EntityQuery worldClockQuery;
     private World queryWorld;
 
     private Entity shownWagon;
     private bool isShown;
     private uint lastRenderedSignature;
+    private bool isConversation;
+    private bool isShowingGoods;
+    private string spokenLine;
+    private string lastPressedButtonName;
 
     private void OnEnable()
     {
@@ -57,6 +66,7 @@ public class CaravanShopUI : MonoBehaviour
             openWagonQuery = world.EntityManager.CreateEntityQuery(
                 ComponentType.ReadOnly<TravellingCaravan>(), ComponentType.ReadOnly<CaravanShopOpen>(), ComponentType.ReadOnly<CaravanCargo>());
             playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
+            worldClockQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
         }
 
         EntityManager entityManager = world.EntityManager;
@@ -80,7 +90,9 @@ public class CaravanShopUI : MonoBehaviour
                 else PlayerInputManager.Instance.CloseModalUi();
             }
         }
+        bool justOpened = isShown && shownWagon != openWagon;
         shownWagon = openWagon;
+        if (justOpened) StartOnTheFirstPage(entityManager);
 
         bool pauseMenuIsOpen = GameMenuManager.Instance != null && GameMenuManager.Instance.IsOpen;
         panelRoot.style.display = isShown && !pauseMenuIsOpen ? DisplayStyle.Flex : DisplayStyle.None;
@@ -88,11 +100,58 @@ public class CaravanShopUI : MonoBehaviour
 
         if (PlayerInputManager.Instance != null && PlayerInputManager.Instance.CloseLetterPressedThisFrame())
         {
-            Request(CaravanShopRequestKind.Close, ResourceType.None, 0);
+            LeaveOrGoBackToTheAnswers();
             return;
         }
 
         Refresh(entityManager);
+    }
+
+    private void StartOnTheFirstPage(EntityManager entityManager)
+    {
+        isConversation = entityManager.GetComponentData<CaravanShopOpen>(shownWagon).speaker != Entity.Null;
+        isShowingGoods = !isConversation;
+        lastPressedButtonName = null;
+        lastRenderedSignature = 0u;
+        TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shownWagon);
+        spokenLine = worldClockQuery.TryGetSingleton(out WorldClock worldClock)
+            ? CaravanTalkLines.Greeting(wagon.crewKind, worldClock.timeOfDay01)
+            : "";
+        // A conversation sits low, so the person being talked to stays in view above it.
+        panelRoot.style.justifyContent = isConversation ? Justify.FlexEnd : Justify.Center;
+    }
+
+    private void ShowAnswers()
+    {
+        isShowingGoods = false;
+        lastPressedButtonName = null;
+        lastRenderedSignature = 0u;
+    }
+
+    private void ShowGoods()
+    {
+        isShowingGoods = true;
+        lastPressedButtonName = null;
+        lastRenderedSignature = 0u;
+        spokenLine = CaravanTalkLines.AskedForGoods(HasGoodsToSell(queryWorld.EntityManager));
+    }
+
+    private void AskWhenTheyLeave()
+    {
+        lastRenderedSignature = 0u;
+        if (!worldClockQuery.TryGetSingleton(out WorldClock worldClock)) return;
+        TravellingCaravan wagon = queryWorld.EntityManager.GetComponentData<TravellingCaravan>(shownWagon);
+        spokenLine = CaravanTalkLines.Leaving(wagon.stayUntilWorldSeconds - worldClock.totalWorldSeconds, worldClock.secondsPerDay);
+    }
+
+    private bool HasGoodsToSell(EntityManager entityManager)
+    {
+        DynamicBuffer<CaravanCargo> cargo = entityManager.GetBuffer<CaravanCargo>(shownWagon, true);
+        for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
+        {
+            if (cargo[rowIndex].resourceType != ResourceType.Currency && cargo[rowIndex].amount > 0 && cargo[rowIndex].priceToBuyOne > 0) return true;
+        }
+        return false;
     }
 
     private void BuildPanel(VisualElement documentRoot)
@@ -101,7 +160,7 @@ public class CaravanShopUI : MonoBehaviour
         panelRoot.style.position = Position.Absolute;
         panelRoot.style.left = panelRoot.style.right = panelRoot.style.top = panelRoot.style.bottom = 0f;
         panelRoot.style.alignItems = Align.Center;
-        panelRoot.style.justifyContent = Justify.Center;
+        panelRoot.style.paddingBottom = 48f;
         panelRoot.style.display = DisplayStyle.None;
 
         VisualElement sheet = new VisualElement();
@@ -114,10 +173,18 @@ public class CaravanShopUI : MonoBehaviour
         titleLabel = MakeLabel("", 22, FontStyle.Bold, InkColor);
         purseLabel = MakeLabel("", 14, FontStyle.Normal, MutedInkColor);
         purseLabel.style.marginBottom = 8f;
+        speechLabel = MakeLabel("", 18, FontStyle.Normal, InkColor);
+        speechLabel.style.marginTop = 4f;
+        speechLabel.style.marginBottom = 10f;
         goodsList = new VisualElement();
+        answerList = new VisualElement();
+        theftSection = new VisualElement();
         sheet.Add(titleLabel);
+        sheet.Add(speechLabel);
         sheet.Add(purseLabel);
         sheet.Add(goodsList);
+        sheet.Add(answerList);
+        sheet.Add(theftSection);
 
         VisualElement theftRow = new VisualElement();
         theftRow.style.flexDirection = FlexDirection.Row;
@@ -128,14 +195,20 @@ public class CaravanShopUI : MonoBehaviour
         stealWagonButton.style.color = TheftInkColor;
         theftRow.Add(stealCargoButton);
         theftRow.Add(stealWagonButton);
-        sheet.Add(theftRow);
-        sheet.Add(MakeLabel("The crew will not take either kindly.", 12, FontStyle.Italic, MutedInkColor));
+        theftSection.Add(theftRow);
+        theftSection.Add(MakeLabel("The crew will not take either kindly.", 12, FontStyle.Italic, MutedInkColor));
 
-        leaveButton = MakeButton("Leave", 40f, () => Request(CaravanShopRequestKind.Close, ResourceType.None, 0));
+        leaveButton = MakeButton("Leave", 40f, LeaveOrGoBackToTheAnswers);
         leaveButton.style.marginTop = 10f;
         sheet.Add(leaveButton);
 
         documentRoot.Add(panelRoot);
+    }
+
+    private void LeaveOrGoBackToTheAnswers()
+    {
+        if (isConversation && isShowingGoods) ShowAnswers();
+        else Request(CaravanShopRequestKind.Close, ResourceType.None, 0);
     }
 
     private void Refresh(EntityManager entityManager)
@@ -156,37 +229,80 @@ public class CaravanShopUI : MonoBehaviour
         lastRenderedSignature = signature;
 
         bool tradesNow = wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
-        titleLabel.text = wagon.crewKind == CaravanCrewKind.Trader ? "Trader's caravan"
+        titleLabel.text = isConversation ? CaravanTalkLines.SpeakerName(wagon.crewKind)
+            : wagon.crewKind == CaravanCrewKind.Trader ? "Trader's caravan"
             : wagon.crewKind == CaravanCrewKind.Bandit ? "Bandit wagon"
             : "Travellers' caravan";
 
-        int crewPurse = 0;
+        SetShown(speechLabel, isConversation);
+        SetShown(purseLabel, isShowingGoods);
+        SetShown(goodsList, isShowingGoods);
+        SetShown(answerList, !isShowingGoods);
+        SetShown(theftSection, !isConversation);
+        speechLabel.text = spokenLine;
+        leaveButton.text = !isConversation ? "Leave" : isShowingGoods ? "Back" : "Goodbye";
+
         goodsList.Clear();
+        answerList.Clear();
+        if (!isShowingGoods)
+        {
+            if (tradesNow) answerList.Add(MakeAnswerButton("Let's trade.", ShowGoods));
+            answerList.Add(MakeAnswerButton("When are you moving on?", AskWhenTheyLeave));
+            FocusAfterRebuild(answerList);
+            return;
+        }
+
+        int playerCurrency = ResourceLedger.Get(in playerStock, ResourceType.Currency);
+        int crewPurse = 0;
+        for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
+        {
+            if (cargo[rowIndex].resourceType == ResourceType.Currency) crewPurse = cargo[rowIndex].amount;
+        }
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
         {
             CaravanCargo row = cargo[rowIndex];
-            if (row.resourceType == ResourceType.Currency)
-            {
-                crewPurse = row.amount;
-                continue;
-            }
+            if (row.resourceType == ResourceType.Currency) continue;
             bool hasRoomForOne = PlayerCargo.RoomFor(entityManager, ledgerHolder, row.resourceType) > 0;
-            goodsList.Add(BuildGoodsRow(row, ResourceLedger.Get(in playerStock, row.resourceType), hasRoomForOne, tradesNow));
+            goodsList.Add(BuildGoodsRow(row, ResourceLedger.Get(in playerStock, row.resourceType), hasRoomForOne, playerCurrency, crewPurse, tradesNow));
         }
         if (goodsList.childCount == 0)
             goodsList.Add(MakeLabel("Nothing aboard but the crew's purse.", 14, FontStyle.Italic, MutedInkColor));
 
-        int playerCurrency = ResourceLedger.Get(in playerStock, ResourceType.Currency);
         purseLabel.text = tradesNow
             ? "You have " + playerCurrency + " Currency · the trader has " + crewPurse
             : "They are not here to trade. Their purse holds " + crewPurse + " Currency.";
 
-        // Keyboard and gamepad navigation need something focused to start from.
-        Button firstGoodsButton = goodsList.Q<Button>();
-        (firstGoodsButton != null ? firstGoodsButton : leaveButton).Focus();
+        FocusAfterRebuild(goodsList);
     }
 
-    private VisualElement BuildGoodsRow(CaravanCargo row, int playerHas, bool hasRoomForOne, bool tradesNow)
+    // Keyboard and gamepad navigation need something focused: the button just pressed, so selling ten is ten presses in
+    // one place, or the first usable one.
+    private void FocusAfterRebuild(VisualElement rebuiltList)
+    {
+        Button buttonToFocus = string.IsNullOrEmpty(lastPressedButtonName) ? null : rebuiltList.Q<Button>(lastPressedButtonName);
+        if (buttonToFocus == null || !buttonToFocus.enabledSelf)
+            buttonToFocus = rebuiltList.Query<Button>().Where(button => button.enabledSelf).First();
+        (buttonToFocus != null ? buttonToFocus : leaveButton).Focus();
+    }
+
+    private Button MakeAnswerButton(string text, System.Action handler)
+    {
+        Button answerButton = MakeButton(text, 38f, () =>
+        {
+            lastPressedButtonName = text;
+            handler();
+        });
+        answerButton.name = text;
+        answerButton.style.unityTextAlign = TextAnchor.MiddleLeft;
+        return answerButton;
+    }
+
+    private static void SetShown(VisualElement element, bool isShownNow)
+    {
+        element.style.display = isShownNow ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    private VisualElement BuildGoodsRow(CaravanCargo row, int playerHas, bool hasRoomForOne, int playerCurrency, int crewPurse, bool tradesNow)
     {
         VisualElement goodsRow = new VisualElement();
         goodsRow.style.flexDirection = FlexDirection.Row;
@@ -201,16 +317,17 @@ public class CaravanShopUI : MonoBehaviour
         ResourceType resourceType = row.resourceType;
         if (row.priceToBuyOne > 0)
         {
-            Button buyButton = MakeButton(hasRoomForOne ? "Buy · " + row.priceToBuyOne : "No room", 34f, () => Request(CaravanShopRequestKind.Buy, resourceType, 1));
-            SetFixedWidth(buyButton);
-            buyButton.SetEnabled(row.amount > 0 && hasRoomForOne);
+            bool canAfford = playerCurrency >= row.priceToBuyOne;
+            string buyText = row.amount <= 0 ? "Sold out" : !hasRoomForOne ? "No room" : !canAfford ? "You need " + row.priceToBuyOne : "Buy · " + row.priceToBuyOne;
+            Button buyButton = MakeGoodsButton(buyText, CaravanShopRequestKind.Buy, resourceType);
+            buyButton.SetEnabled(row.amount > 0 && hasRoomForOne && canAfford);
             goodsRow.Add(buyButton);
         }
         if (row.pricePaidForOne > 0)
         {
-            Button sellButton = MakeButton("Sell · " + row.pricePaidForOne, 34f, () => Request(CaravanShopRequestKind.Sell, resourceType, 1));
-            SetFixedWidth(sellButton);
-            sellButton.SetEnabled(playerHas > 0);
+            bool crewCanPay = crewPurse >= row.pricePaidForOne;
+            Button sellButton = MakeGoodsButton(crewCanPay ? "Sell · " + row.pricePaidForOne : "They can't pay", CaravanShopRequestKind.Sell, resourceType);
+            sellButton.SetEnabled(playerHas > 0 && crewCanPay);
             goodsRow.Add(sellButton);
         }
         return goodsRow;
@@ -224,11 +341,19 @@ public class CaravanShopUI : MonoBehaviour
         entityManager.GetBuffer<CaravanShopRequest>(shownWagon).Add(new CaravanShopRequest { kind = kind, resourceType = resourceType, quantity = quantity });
     }
 
-    // Goods rows line up in columns whatever the length of the name beside them.
-    private static void SetFixedWidth(Button button)
+    private Button MakeGoodsButton(string text, CaravanShopRequestKind kind, ResourceType resourceType)
     {
+        string buttonName = kind + " " + resourceType;
+        Button button = MakeButton(text, 34f, () =>
+        {
+            lastPressedButtonName = buttonName;
+            Request(kind, resourceType, 1);
+        });
+        button.name = buttonName;
+        // Goods rows line up in columns whatever the length of the name beside them.
         button.style.flexGrow = 0f;
         button.style.width = 130f;
+        return button;
     }
 
     private static Button MakeButton(string text, float height, System.Action handler)

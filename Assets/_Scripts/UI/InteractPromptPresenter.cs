@@ -104,6 +104,9 @@ public class InteractPromptPresenter : MonoBehaviour
             return false;
         if (entityManager.HasComponent<PlayerBuildMode>(playerEntity) && entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity))
             return false;
+        // Before the target: CaravanTalkSystem takes the press first, so this is what E will do.
+        if (TryShowTalkPrompt(entityManager, playerEntity))
+            return true;
         if (!entityManager.HasComponent<Target>(playerEntity) || !entityManager.IsComponentEnabled<Target>(playerEntity))
             return false;
 
@@ -190,6 +193,26 @@ public class InteractPromptPresenter : MonoBehaviour
             }
         }
         ShowProgress(showProgress, fraction);
+        return PlaceBoxAbove(position, 0f);
+    }
+
+    private bool TryShowTalkPrompt(EntityManager entityManager, Entity playerEntity)
+    {
+        if (!entityManager.HasComponent<PlayerTalkTarget>(playerEntity))
+            return false;
+        PlayerTalkTarget talkTarget = entityManager.GetComponentData<PlayerTalkTarget>(playerEntity);
+        if (talkTarget.person == Entity.Null || !entityManager.HasComponent<TravellingCaravan>(talkTarget.caravan)
+            || !EntityWorldPosition.TryGet(entityManager, talkTarget.person, out float3 position))
+            return false;
+
+        if (talkTarget.person != lastTargetEntity)
+        {
+            lastTargetEntity = talkTarget.person;
+            verbLabel.text = "[E] Talk";
+            detailLabel.style.display = DisplayStyle.Flex;
+            detailLabel.text = CaravanTalkLines.SpeakerName(entityManager.GetComponentData<TravellingCaravan>(talkTarget.caravan).crewKind);
+        }
+        ShowProgress(false, 0f);
         return PlaceBoxAbove(position, 0f);
     }
 
