@@ -117,8 +117,19 @@ public partial struct PoseAnimalCardJob : IJobEntity
             float pace = animal.kind == AnimalKind.Bird ? 7f : 1.6f;
             float nibble = math.saturate(math.sin(elapsedSeconds * pace + entity.Index) * 1.6f);
             bool hasGrazeDrawing = card.grazeShapeIndex != card.standShapeIndex;
-            if (!hasGrazeDrawing) tilt = -nibble * ConstGameData.Wildlife.GRAZE_TILT_RADIANS * (WildlifeRules.IsPredator(animal.kind) ? 0.3f : 1f);
-            else if (nibble > 0.5f) shapeIndex = card.grazeShapeIndex;
+            if (hasGrazeDrawing)
+            {
+                if (nibble > 0.5f) shapeIndex = card.grazeShapeIndex;
+            }
+            else if (WildlifeRules.IsPredator(animal.kind))
+            {
+                tilt = -nibble * ConstGameData.Wildlife.PREDATOR_REST_TILT_RADIANS;
+                offset.y += -math.sin(tilt) * ConstGameData.Wildlife.STANDING_FEET_REACH * card.heightMetres;
+            }
+            else
+            {
+                tilt = -nibble * ConstGameData.Wildlife.GRAZE_TILT_RADIANS;
+            }
         }
 
         shownShape.Value = shapeIndex;

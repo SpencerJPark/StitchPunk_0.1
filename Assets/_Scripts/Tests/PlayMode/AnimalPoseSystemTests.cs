@@ -98,6 +98,20 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsTrue(hasGrazed);
         }
 
+        [Test]
+        public void RestingBear_KeepsItsFrontPawsOutOfTheGround()
+        {
+            Entity cardEntity = PoseCardOf(new Animal { kind = AnimalKind.Bear, activity = AnimalActivity.Resting });
+            for (int tick = 0; tick < 50; tick++)
+            {
+                testWorld.SetTime(new TimeData(tick * 0.1, 0.1f));
+                testWorld.GetExistingSystem<AnimalPoseSystem>().Update(testWorld.Unmanaged);
+                entityManager.CompleteAllTrackedJobs();
+                float3 frontPaw = math.transform(entityManager.GetComponentData<PostTransformMatrix>(cardEntity).Value, new float3(0.34f, 0f, 0f));
+                Assert.GreaterOrEqual(frontPaw.y, -0.001f);
+            }
+        }
+
         // A bird fills only the lower half of its drawing cell, so turning the whole cell over would leave it hanging in the air.
         [Test]
         public void DeadAnimal_LiesOnTheGroundWithItsFeetUp()

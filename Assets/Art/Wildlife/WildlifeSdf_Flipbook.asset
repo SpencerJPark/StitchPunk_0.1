@@ -80,6 +80,21 @@ MonoBehaviour:
   - name: Bear StepB
     index: 19
     source: {fileID: 0}
+  - name: Deer Graze
+    index: 20
+    source: {fileID: 0}
+  - name: Rabbit Graze
+    index: 21
+    source: {fileID: 0}
+  - name: 22
+    index: 22
+    source: {fileID: 0}
+  - name: 23
+    index: 23
+    source: {fileID: 0}
+  - name: 24
+    index: 24
+    source: {fileID: 0}
   outputPath: 
   readMode: 1
   drawingsPerLook: 1

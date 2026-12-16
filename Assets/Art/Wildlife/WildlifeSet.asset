@@ -6781,14 +6781,698 @@ MonoBehaviour:
     bounds:
       m_Center: {x: 0.03125006, y: 0.4544271, z: 0}
       m_Extent: {x: 0.55729175, y: 0.4544271, z: 0}
+  - stableId: c242f3c8f99c45ce96bea2f339fb78e7
+    name: Deer Graze
+    sourceKind: 1
+    source: {fileID: 11400000, guid: 490718d8d76138749877ebf99f5cca9d, type: 2}
+    facingIndex: 0
+    cutAddress: Deer Graze/Body
+    corners:
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.16145834, y: 0, z: 0}
+      uv: {x: 0.37890625, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.3229167, y: 0, z: 0}
+      uv: {x: 0.2578125, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21875, y: 0.18489583, z: 0}
+      uv: {x: 0.3359375, y: 0.18489583}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.16145834, y: 0, z: 0}
+      uv: {x: 0.37890625, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21875, y: 0.26822916, z: 0}
+      uv: {x: 0.3359375, y: 0.26822916}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21875, y: 0.18489583, z: 0}
+      uv: {x: 0.3359375, y: 0.18489583}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.16927084, y: 0.34375, z: 0}
+      uv: {x: 0.37304688, y: 0.34375}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21875, y: 0.26822916, z: 0}
+      uv: {x: 0.3359375, y: 0.26822916}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.16927084, y: 0.34375, z: 0}
+      uv: {x: 0.37304688, y: 0.34375}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.27864584, y: 0, z: 0}
+      uv: {x: 0.7089844, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.1328125, y: 0, z: 0}
+      uv: {x: 0.5996094, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.27864584, y: 0.088541664, z: 0}
+      uv: {x: 0.7089844, y: 0.088541664}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.27864584, y: 0, z: 0}
+      uv: {x: 0.7089844, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.359375, y: 0.088541664, z: 0}
+      uv: {x: 0.76953125, y: 0.088541664}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.27864584, y: 0.088541664, z: 0}
+      uv: {x: 0.7089844, y: 0.088541664}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.359375, y: 0.088541664, z: 0}
+      uv: {x: 0.76953125, y: 0.088541664}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.4557292, y: 0, z: 0}
+      uv: {x: 0.8417969, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3932292, y: 0, z: 0}
+      uv: {x: 0.7949219, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.4557292, y: 0, z: 0}
+      uv: {x: 0.8417969, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.359375, y: 0.088541664, z: 0}
+      uv: {x: 0.76953125, y: 0.088541664}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.49739584, y: 0.25520834, z: 0}
+      uv: {x: 0.8730469, y: 0.25520834}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.4557292, y: 0, z: 0}
+      uv: {x: 0.8417969, y: 0}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.49739584, y: 0.25520834, z: 0}
+      uv: {x: 0.8730469, y: 0.25520834}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.106770836, y: 0.33333334, z: 0}
+      uv: {x: 0.5800781, y: 0.33333334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6119792, y: 0.26302084, z: 0}
+      uv: {x: 0.9589844, y: 0.26302084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.49739584, y: 0.25520834, z: 0}
+      uv: {x: 0.8730469, y: 0.25520834}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6197917, y: 0.3046875, z: 0}
+      uv: {x: 0.96484375, y: 0.3046875}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6119792, y: 0.26302084, z: 0}
+      uv: {x: 0.9589844, y: 0.26302084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6666667, y: 0.30729166, z: 0}
+      uv: {x: 1, y: 0.30729166}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6197917, y: 0.3046875, z: 0}
+      uv: {x: 0.96484375, y: 0.3046875}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6666667, y: 0.30729166, z: 0}
+      uv: {x: 1, y: 0.30729166}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5729167, y: 0.35677084, z: 0}
+      uv: {x: 0.9296875, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6666667, y: 0.35677084, z: 0}
+      uv: {x: 1, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5729167, y: 0.35677084, z: 0}
+      uv: {x: 0.9296875, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6666667, y: 0.30729166, z: 0}
+      uv: {x: 1, y: 0.30729166}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5729167, y: 0.35677084, z: 0}
+      uv: {x: 0.9296875, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5130209, y: 0.45833334, z: 0}
+      uv: {x: 0.8847656, y: 0.45833334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5703125, y: 0.44010416, z: 0}
+      uv: {x: 0.9277344, y: 0.44010416}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5729167, y: 0.35677084, z: 0}
+      uv: {x: 0.9296875, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3385417, y: 0.43489584, z: 0}
+      uv: {x: 0.75390625, y: 0.43489584}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5130209, y: 0.45833334, z: 0}
+      uv: {x: 0.8847656, y: 0.45833334}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3385417, y: 0.43489584, z: 0}
+      uv: {x: 0.75390625, y: 0.43489584}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5729167, y: 0.35677084, z: 0}
+      uv: {x: 0.9296875, y: 0.35677084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.15364584, y: 0.5625, z: 0}
+      uv: {x: 0.6152344, y: 0.5625}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3385417, y: 0.43489584, z: 0}
+      uv: {x: 0.75390625, y: 0.43489584}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.15364584, y: 0.5625, z: 0}
+      uv: {x: 0.6152344, y: 0.5625}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.375, y: 0.48177084, z: 0}
+      uv: {x: 0.21875, y: 0.48177084}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.34114584, y: 0.5572917, z: 0}
+      uv: {x: 0.24414062, y: 0.5572917}
+      sliceIndex: 20
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    partNames:
+    - Deer Graze/Body
+    bounds:
+      m_Center: {x: 0.14583337, y: 0.28125, z: 0}
+      m_Extent: {x: 0.5208334, y: 0.28125, z: 0}
+  - stableId: c0ff8b115b3a4766a99e7a70e5e3f0ab
+    name: Rabbit Graze
+    sourceKind: 1
+    source: {fileID: 11400000, guid: 490718d8d76138749877ebf99f5cca9d, type: 2}
+    facingIndex: 0
+    cutAddress: Rabbit Graze/Body
+    corners:
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.33333334, y: 0, z: 0}
+      uv: {x: 0.75, y: 0}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0, z: 0}
+      uv: {x: 0.28515625, y: 0}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3359375, y: 0.057291668, z: 0}
+      uv: {x: 0.7519531, y: 0.057291668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.33333334, y: 0, z: 0}
+      uv: {x: 0.75, y: 0}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3359375, y: 0.057291668, z: 0}
+      uv: {x: 0.7519531, y: 0.057291668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5260417, y: 0.091145836, z: 0}
+      uv: {x: 0.89453125, y: 0.091145836}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.4609375, y: 0.059895832, z: 0}
+      uv: {x: 0.8457031, y: 0.059895832}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5260417, y: 0.091145836, z: 0}
+      uv: {x: 0.89453125, y: 0.091145836}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3359375, y: 0.057291668, z: 0}
+      uv: {x: 0.7519531, y: 0.057291668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5364584, y: 0.16927083, z: 0}
+      uv: {x: 0.90234375, y: 0.16927083}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5260417, y: 0.091145836, z: 0}
+      uv: {x: 0.89453125, y: 0.091145836}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5130209, y: 0.265625, z: 0}
+      uv: {x: 0.8847656, y: 0.265625}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5364584, y: 0.16927083, z: 0}
+      uv: {x: 0.90234375, y: 0.16927083}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.46875, y: 0.34375, z: 0}
+      uv: {x: 0.8515625, y: 0.34375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.5130209, y: 0.265625, z: 0}
+      uv: {x: 0.8847656, y: 0.265625}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.40364584, y: 0.39583334, z: 0}
+      uv: {x: 0.8027344, y: 0.39583334}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.46875, y: 0.34375, z: 0}
+      uv: {x: 0.8515625, y: 0.34375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.38802084, y: 0.5859375, z: 0}
+      uv: {x: 0.7910156, y: 0.5859375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.40364584, y: 0.39583334, z: 0}
+      uv: {x: 0.8027344, y: 0.39583334}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.38802084, y: 0.5859375, z: 0}
+      uv: {x: 0.7910156, y: 0.5859375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.18489584, y: 0.6822917, z: 0}
+      uv: {x: 0.6386719, y: 0.6822917}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.3307292, y: 0.6953125, z: 0}
+      uv: {x: 0.7480469, y: 0.6953125}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.38802084, y: 0.5859375, z: 0}
+      uv: {x: 0.7910156, y: 0.5859375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.15104167, y: 0.6536458, z: 0}
+      uv: {x: 0.61328125, y: 0.6536458}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.18489584, y: 0.6822917, z: 0}
+      uv: {x: 0.6386719, y: 0.6822917}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.38802084, y: 0.5859375, z: 0}
+      uv: {x: 0.7910156, y: 0.5859375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.16145834, y: 0.42447916, z: 0}
+      uv: {x: 0.62109375, y: 0.42447916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.15104167, y: 0.6536458, z: 0}
+      uv: {x: 0.61328125, y: 0.6536458}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.16145834, y: 0.42447916, z: 0}
+      uv: {x: 0.62109375, y: 0.42447916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.38802084, y: 0.5859375, z: 0}
+      uv: {x: 0.7910156, y: 0.5859375}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.0625, y: 0.45572916, z: 0}
+      uv: {x: 0.453125, y: 0.45572916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.16145834, y: 0.42447916, z: 0}
+      uv: {x: 0.62109375, y: 0.42447916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21614584, y: 0.44791666, z: 0}
+      uv: {x: 0.33789062, y: 0.44791666}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.0625, y: 0.45572916, z: 0}
+      uv: {x: 0.453125, y: 0.45572916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.30989584, y: 0.39322916, z: 0}
+      uv: {x: 0.26757812, y: 0.39322916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.21614584, y: 0.44791666, z: 0}
+      uv: {x: 0.33789062, y: 0.44791666}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.36458334, y: 0.31770834, z: 0}
+      uv: {x: 0.2265625, y: 0.31770834}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.30989584, y: 0.39322916, z: 0}
+      uv: {x: 0.26757812, y: 0.39322916}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4140625, y: 0.31510416, z: 0}
+      uv: {x: 0.18945312, y: 0.31510416}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.36458334, y: 0.31770834, z: 0}
+      uv: {x: 0.2265625, y: 0.31770834}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4609375, y: 0.28125, z: 0}
+      uv: {x: 0.15429688, y: 0.28125}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4140625, y: 0.31510416, z: 0}
+      uv: {x: 0.18945312, y: 0.31510416}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4609375, y: 0.28125, z: 0}
+      uv: {x: 0.15429688, y: 0.28125}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.39583334, y: 0.13020833, z: 0}
+      uv: {x: 0.203125, y: 0.13020833}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.45052084, y: 0.16145833, z: 0}
+      uv: {x: 0.16210938, y: 0.16145833}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4609375, y: 0.28125, z: 0}
+      uv: {x: 0.15429688, y: 0.28125}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.3515625, y: 0.13020833, z: 0}
+      uv: {x: 0.23632812, y: 0.13020833}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.39583334, y: 0.13020833, z: 0}
+      uv: {x: 0.203125, y: 0.13020833}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.4609375, y: 0.28125, z: 0}
+      uv: {x: 0.15429688, y: 0.28125}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.28645834, y: 0.041666668, z: 0}
+      uv: {x: 0.28515625, y: 0.041666668}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.3515625, y: 0.13020833, z: 0}
+      uv: {x: 0.23632812, y: 0.13020833}
+      sliceIndex: 21
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    partNames:
+    - Rabbit Graze/Body
+    bounds:
+      m_Center: {x: 0.037760437, y: 0.34765625, z: 0}
+      m_Extent: {x: 0.49869794, y: 0.34765625, z: 0}
   templateMesh: {fileID: 4300000, guid: b3154e6a0d2c5a948bbaeae4539152a5, type: 2}
   shapeTable: {fileID: 2800000, guid: 2f69908910407f44593fd217f1187807, type: 2}
   material: {fileID: 2100000, guid: b984ca0376a3ed4429bc4233f862f55c, type: 2}
   unionBounds:
-    m_Center: {x: 0, y: 0.5, z: 0}
-    m_Extent: {x: 0.6666667, y: 0.5, z: 0}
+    m_Center: {x: 0.000000059604645, y: 0.5, z: 0}
+    m_Extent: {x: 0.66666675, y: 0.5, z: 0}
   bakedTriangleBudget: 22
-  bakedShapeCount: 20
+  bakedShapeCount: 22
   bakedShapeStableIds:
   - 50ea769d68f84bf2a1ce3ca2e90bb20c
   - a7c293cac3634469ac485c3c39878e7d
@@ -6810,8 +7494,10 @@ MonoBehaviour:
   - 4c90e7e3d7e44a07b7b74fc625c1cb9f
   - c0859a86d54846659a745f203c65249d
   - 432a8952d69143a8a6e328db18c8df3a
+  - c242f3c8f99c45ce96bea2f339fb78e7
+  - c0ff8b115b3a4766a99e7a70e5e3f0ab
   tableWidth: 256
-  tableHeight: 20
+  tableHeight: 22
   tableRowsPerShape: 1
   tableTexelsPerCorner: 3
-  bakedSourceHash: 17117495914765862229
+  bakedSourceHash: 17142275226792427424
