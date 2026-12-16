@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace DotsAnimationToolkit.Authoring
 {
     /// <summary>Bakes a <see cref="ShapeSetRendererAuthoring"/> onto its set's shared mesh and material.</summary>
-    [BakingVersion("dotsanimationtoolkit", 2)]
+    [BakingVersion("dotsanimationtoolkit", 3)]
     public sealed class ShapeSetRendererBaker : Baker<ShapeSetRendererAuthoring>
     {
         private const string MessagePrefix = "[DOTS Animation Toolkit] ";
@@ -38,6 +38,16 @@ namespace DotsAnimationToolkit.Authoring
             AddComponent(entity, new ShapeBlendTargetProperty { Value = shapeIndex });
             AddComponent(entity, new ShapeBlendProperty { Value = 0f });
             AddComponent(entity, new SpriteSliceProperty { Value = authoring.sliceOffset });
+
+            if (authoring.ownColours)
+            {
+                // Instanced properties skip the colour conversion a material's colours get. Alpha stays 1 on the base: it feeds the clip.
+                Color baseColour = authoring.baseColour.linear;
+                baseColour.a = 1f;
+                AddComponent(entity, new ShapeBaseColourProperty { Value = (Vector4)baseColour });
+                AddComponent(entity, new ShapeSecondColourProperty { Value = (Vector4)authoring.secondColour.linear });
+                AddComponent(entity, new ShapeThirdColourProperty { Value = (Vector4)authoring.thirdColour.linear });
+            }
 
             BlobAssetReference<ShapeSetLookupBlob> lookup = ShapeSetLookupBuilder.Build(shapeSet, Allocator.Persistent);
             AddBlobAsset(ref lookup, out Unity.Entities.Hash128 lookupHash);

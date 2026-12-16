@@ -98,6 +98,25 @@ namespace DotsAnimationToolkit.Tests.PlayMode
         }
 
         [Test]
+        public void OwnColours_BakeLinear_AndNeverClipTheBase()
+        {
+            ShapeSetRendererAuthoring authoring = MakeRenderer(MakeBakedSet(), "Forge");
+            authoring.ownColours = true;
+            authoring.baseColour = new Color(0.5f, 1f, 0f, 0.2f);
+            authoring.secondColour = new Color(1f, 1f, 1f, 0.25f);
+
+            bakingWorld.Bake(authoring.gameObject);
+            bakingWorld.AssertNoUnexpectedToolkitErrors();
+
+            EntityManager entityManager = bakingWorld.EntityManager;
+            Entity entity = bakingWorld.GetPrimaryEntity(authoring.gameObject);
+            float4 baseColour = entityManager.GetComponentData<ShapeBaseColourProperty>(entity).Value;
+            Assert.AreEqual(Mathf.GammaToLinearSpace(0.5f), baseColour.x, 1e-4f);
+            Assert.AreEqual(1f, baseColour.w, "A base alpha under the cutoff would make the whole object vanish.");
+            Assert.AreEqual(0.25f, entityManager.GetComponentData<ShapeSecondColourProperty>(entity).Value.w, 1e-4f);
+        }
+
+        [Test]
         public void AMissingShapeName_IsAnError_AndDrawsNothing()
         {
             ShapeSetRendererAuthoring authoring = MakeRenderer(MakeBakedSet(), "Tower");

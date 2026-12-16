@@ -137,6 +137,27 @@ object. It never falls back to the first shape.
 another paint of the same shape, such as a rusted variant further down the
 array.
 
+### Own colours
+
+Tick **Own colours** to give an object its own colours in place of the
+material's. On a distance field array:
+
+| Colour | Layer |
+| --- | --- |
+| Base | red, the main fill |
+| Second layer | green |
+| Third layer | blue |
+
+The black outline stays black. The alpha of the second and third colours is
+their strength, so 0 hides that layer. On plain art, Base multiplies the art
+and the other two do nothing.
+
+Use own colours on every object of a set, or on none. Objects with them and
+objects without them are two draws.
+
+From code, write `ShapeBaseColourProperty`, `ShapeSecondColourProperty` and
+`ShapeThirdColourProperty`. The values are linear.
+
 ### Unlit or Lit
 
 The material starts on `ToolkitShapeSetUnlit`. Switch its shader to

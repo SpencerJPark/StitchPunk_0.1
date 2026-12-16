@@ -27,6 +27,27 @@ namespace DotsAnimationToolkit
         public float Value; // [0, 1]
     }
 
+    /// <summary>Per-instance <c>_BaseColor</c>, linear: multiplies plain art, or colours the first layer of a distance field. Keep alpha at 1.</summary>
+    [MaterialProperty("_BaseColor")]
+    public struct ShapeBaseColourProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance <c>_SecondaryColor</c>, linear: the second layer of a distance field. Alpha is its strength.</summary>
+    [MaterialProperty("_SecondaryColor")]
+    public struct ShapeSecondColourProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance <c>_TertiaryColor</c>, linear: the third layer of a distance field. Alpha is its strength.</summary>
+    [MaterialProperty("_TertiaryColor")]
+    public struct ShapeThirdColourProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
     /// <summary>The names of the shapes and parts in this instance's shape set, so no system hard-codes an index.</summary>
     public struct ShapeSetLookup : IComponentData
     {

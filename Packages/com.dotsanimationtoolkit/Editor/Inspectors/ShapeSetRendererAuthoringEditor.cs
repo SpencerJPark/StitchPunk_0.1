@@ -16,6 +16,7 @@ namespace DotsAnimationToolkit.Editor
         private const string NothingPickedLabel = "(pick one)";
 
         private VisualElement shapeBody;
+        private VisualElement coloursBody;
         private VisualElement partsBody;
         private bool isSubscribedToUndo;
 
@@ -29,6 +30,7 @@ namespace DotsAnimationToolkit.Editor
 
             VisualElement shapeCard = ToolkitChrome.MakeCard("shape-renderer-shape-card", "Shape", out shapeBody, out VisualElement shapeActions);
             VisualElement drawCard = ToolkitChrome.MakeCard("shape-renderer-draw-card", "Drawing", out VisualElement drawBody, out VisualElement drawActions);
+            VisualElement coloursCard = ToolkitChrome.MakeCard("shape-renderer-colours-card", "Colours", out coloursBody, out VisualElement coloursActions);
             VisualElement partsCard = ToolkitChrome.MakeCard("shape-renderer-parts-card", "Moving parts", out partsBody, out VisualElement partsActions);
             partsActions.Add(ToolkitChrome.MakeSecondaryAction(
                 AddPartBone, "Toolbar Plus", "Let a child transform move one part of the shape.", "Add part"));
@@ -39,6 +41,7 @@ namespace DotsAnimationToolkit.Editor
             AddBoundRow(drawBody, "Part frames from code", "partFramesFromCode");
 
             root.Add(shapeCard);
+            root.Add(coloursCard);
             root.Add(drawCard);
             root.Add(partsCard);
 
@@ -78,6 +81,7 @@ namespace DotsAnimationToolkit.Editor
 
             serializedObject.Update();
             RebuildShape();
+            RebuildColours();
             RebuildParts();
         }
 
@@ -120,6 +124,25 @@ namespace DotsAnimationToolkit.Editor
             {
                 shapeBody.Add(MakeProblemRow("The set changed after its last bake. Open it and press Bake.", ToolkitStatusTone.Warning));
             }
+        }
+
+        private void RebuildColours()
+        {
+            coloursBody.Clear();
+            Toggle ownColoursToggle = new Toggle { value = Authoring.ownColours };
+            ownColoursToggle.RegisterValueChangedCallback(changeEvent =>
+                Apply("Change own colours", () => Authoring.ownColours = changeEvent.newValue));
+            coloursBody.Add(ToolkitChrome.MakePropertyRow(
+                "Own colours", ownColoursToggle, serializedObject.FindProperty("ownColours").tooltip));
+            if (!Authoring.ownColours)
+            {
+                coloursBody.Add(ToolkitChrome.MakeHint("Draws in the material's colours."));
+                return;
+            }
+
+            AddBoundRow(coloursBody, "Base", "baseColour");
+            AddBoundRow(coloursBody, "Second layer", "secondColour");
+            AddBoundRow(coloursBody, "Third layer", "thirdColour");
         }
 
         private void RebuildParts()

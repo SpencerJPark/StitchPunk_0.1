@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DotsAnimationToolkit.Authoring;
 using Unity.Entities;
 using UnityEngine;
 
@@ -10,6 +11,10 @@ public class BuildGhostPresenter : MonoBehaviour
 
     private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorPropertyId = Shader.PropertyToID("_Color");
+    private static readonly int SecondColorPropertyId = Shader.PropertyToID("_SecondaryColor");
+    private static readonly int ThirdColorPropertyId = Shader.PropertyToID("_TertiaryColor");
+    private static readonly int ShapeIndexPropertyId = Shader.PropertyToID("_ShapeIndex");
+    private static readonly int ShapeBlendTargetPropertyId = Shader.PropertyToID("_ShapeIndexB");
 
     private readonly Dictionary<int, GameObject> ghostInstancesByDefinitionIndex = new Dictionary<int, GameObject>();
     private readonly List<Renderer> rendererScratch = new List<Renderer>();
@@ -78,16 +83,31 @@ public class BuildGhostPresenter : MonoBehaviour
             propertyBlock = new MaterialPropertyBlock();
 
         Color tint = preview.isValid ? validColor : invalidColor;
-        propertyBlock.SetColor(BaseColorPropertyId, tint);
-        propertyBlock.SetColor(ColorPropertyId, tint);
         ghost.GetComponentsInChildren(true, rendererScratch);
         for (int index = 0; index < rendererScratch.Count; index++)
         {
-            rendererScratch[index].SetPropertyBlock(propertyBlock);
+            ApplyTint(rendererScratch[index], tint);
         }
 
         lastWasValid = preview.isValid;
         tintApplied = true;
+    }
+
+    private void ApplyTint(Renderer ghostRenderer, Color tint)
+    {
+        // Read back first: a shape set ghost keeps its shape in the same block.
+        ghostRenderer.GetPropertyBlock(propertyBlock);
+        if (ghostRenderer.sharedMaterial != null && ghostRenderer.sharedMaterial.HasProperty(ShapeIndexPropertyId))
+        {
+            // The set's shader clips on alpha, so a see-through tint would erase the ghost.
+            tint.a = 1f;
+            propertyBlock.SetColor(SecondColorPropertyId, Color.Lerp(tint, Color.white, 0.35f));
+            propertyBlock.SetColor(ThirdColorPropertyId, Color.Lerp(tint, Color.black, 0.35f));
+        }
+
+        propertyBlock.SetColor(BaseColorPropertyId, tint);
+        propertyBlock.SetColor(ColorPropertyId, tint);
+        ghostRenderer.SetPropertyBlock(propertyBlock);
     }
 
     private GameObject GetOrCreateGhost(int definitionIndex)
@@ -100,11 +120,19 @@ public class BuildGhostPresenter : MonoBehaviour
         if (ghostInstancesByDefinitionIndex.TryGetValue(definitionIndex, out ghost))
             return ghost;
 
-        GameObject ghostPrefab = definitions[definitionIndex] != null ? definitions[definitionIndex].ghost : null;
-        if (ghostPrefab == null)
+        BuildingDefinitionSO definition = definitions[definitionIndex];
+        if (definition == null)
             return null;
 
-        ghost = Instantiate(ghostPrefab);
+        ghost = BuildGhostFromShapeSet(definition.prefab);
+        if (ghost == null)
+        {
+            if (definition.ghost == null)
+                return null;
+
+            ghost = Instantiate(definition.ghost);
+        }
+
         ghost.SetActive(false);
         // Ghosts must never block placement rays, units or physics.
         Collider[] colliders = ghost.GetComponentsInChildren<Collider>(true);
@@ -114,6 +142,45 @@ public class BuildGhostPresenter : MonoBehaviour
         }
 
         ghostInstancesByDefinitionIndex[definitionIndex] = ghost;
+        return ghost;
+    }
+
+    // Draws the building's own shape, so the ghost can never look different from what gets placed. Null when the prefab has none.
+    private static GameObject BuildGhostFromShapeSet(GameObject buildingPrefab)
+    {
+        if (buildingPrefab == null)
+            return null;
+
+        ShapeSetRendererAuthoring[] shapeRenderers = buildingPrefab.GetComponentsInChildren<ShapeSetRendererAuthoring>(true);
+        if (shapeRenderers.Length == 0)
+            return null;
+
+        GameObject ghost = new GameObject(buildingPrefab.name + " Ghost");
+        Matrix4x4 worldToPrefab = buildingPrefab.transform.worldToLocalMatrix;
+        MaterialPropertyBlock shapeBlock = new MaterialPropertyBlock();
+        for (int index = 0; index < shapeRenderers.Length; index++)
+        {
+            ShapeSetRendererAuthoring shapeRenderer = shapeRenderers[index];
+            if (!ShapeSetValidation.TryResolveShape(shapeRenderer.shapeSet, shapeRenderer.shapeName, out int shapeIndex, out string problem))
+            {
+                Debug.LogError("[BuildGhost] '" + buildingPrefab.name + "' has no ghost. " + problem, buildingPrefab);
+                continue;
+            }
+
+            GameObject art = new GameObject(shapeRenderer.name);
+            art.transform.SetParent(ghost.transform, false);
+            Matrix4x4 artToPrefab = worldToPrefab * shapeRenderer.transform.localToWorldMatrix;
+            art.transform.localPosition = artToPrefab.GetPosition();
+            art.transform.localRotation = artToPrefab.rotation;
+            art.transform.localScale = artToPrefab.lossyScale;
+            art.AddComponent<MeshFilter>().sharedMesh = shapeRenderer.shapeSet.templateMesh;
+            MeshRenderer artRenderer = art.AddComponent<MeshRenderer>();
+            artRenderer.sharedMaterial = shapeRenderer.shapeSet.material;
+            shapeBlock.SetFloat(ShapeIndexPropertyId, shapeIndex);
+            shapeBlock.SetFloat(ShapeBlendTargetPropertyId, shapeIndex);
+            artRenderer.SetPropertyBlock(shapeBlock);
+        }
+
         return ghost;
     }
 

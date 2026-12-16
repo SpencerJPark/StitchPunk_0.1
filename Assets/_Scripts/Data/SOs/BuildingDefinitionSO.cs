@@ -18,6 +18,6 @@ public class BuildingDefinitionSO : ScriptableObject
     public BuildingCostLine[] cost;
     [Tooltip("Baked to an entity prefab; needs a collider so it obstructs cells")]
     public GameObject prefab;
-    [Tooltip("Instantiated by BuildGhostPresenter as a plain GameObject")]
+    [Tooltip("Only for a prefab without a Shape Set Renderer; otherwise the ghost draws the building's own shape")]
     public GameObject ghost;
 }

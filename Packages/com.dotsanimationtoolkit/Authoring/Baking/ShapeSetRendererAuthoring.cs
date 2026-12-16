@@ -34,6 +34,18 @@ namespace DotsAnimationToolkit.Authoring
         [Tooltip("Added to every slice this object samples: another paint of the same shape, such as a rusted variant.")]
         public int sliceOffset;
 
+        [Tooltip("Gives this object its own colours instead of the material's. Use it on every object of the set or on none: the two kinds are separate draws.")]
+        public bool ownColours;
+
+        [Tooltip("Multiplies plain art, or colours the first layer (red) of a distance field.")]
+        public Color baseColour = Color.white;
+
+        [Tooltip("The second layer (green) of a distance field. Alpha is its strength.")]
+        public Color secondColour = Color.white;
+
+        [Tooltip("The third layer (blue) of a distance field. Alpha is its strength.")]
+        public Color thirdColour = Color.white;
+
         public ShadowCastingMode castShadows = ShadowCastingMode.On;
 
         public bool receiveShadows = true;

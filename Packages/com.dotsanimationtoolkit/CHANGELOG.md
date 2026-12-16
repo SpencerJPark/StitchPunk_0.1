@@ -8,6 +8,13 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.82.0] — Own colours on shape sets (Array Shapes AS7)
+
+### Added
+- **Own colours** on the Shape Set Renderer: a base, second and third colour for each object, so one distance field set
+  can draw a wood store and an ore store in the same draw.
+- `ShapeBaseColourProperty`, `ShapeSecondColourProperty` and `ShapeThirdColourProperty` change them from code.
+
 ## [0.81.0] — Shapes on the timeline (Array Shapes AS6)
 
 ### Added
