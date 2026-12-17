@@ -160,3 +160,7 @@ Run the fixtures (temp repos only, never the real project):
     it; setting `BurstCompiler.Options.EnableBurstDebug` true, `TriggerRecompilation`, then false and `TriggerRecompilation` again did.
     It also means a green gate taken right after a Burst toggle can be the managed fallback while Burst is still compiling: run the
     full suite once more after the toggle settles.
+    Same trap without a toggle (2026-12-16): staging a commit older than trunk's newest change to a system's fields, then the newer one,
+    left Burst running the old library. 15 tests crashed with a NullReferenceException in `EntityQueryImpl.SyncFilterTypes`; Burst off passed.
+    The hash in the stack names the file in `Library/BurstCache/JIT`: an old date there proves it. A clean script rebuild did not help. The
+    debug switch did, but only with a wait for new files in that folder between on and off. Merge trunk before staging.
