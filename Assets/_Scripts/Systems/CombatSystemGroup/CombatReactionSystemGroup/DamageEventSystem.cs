@@ -25,6 +25,7 @@ public partial struct DamageEventSystem : ISystem
     private ComponentLookup<RaidAttacker> raidAttackerLookup;
     private ComponentLookup<Workstation>  workstationLookup;
     private Entity witnessEventsEntity;
+    private float raidDamageCarriedOver;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -252,10 +253,13 @@ public partial struct DamageEventSystem : ISystem
         return math.clamp(damageAmount, 0, math.max(allowedDamage, 0));
     }
 
-    // Never rounded down to nothing, or a raid of weak hitters could not break in at all.
-    private static int RaidDamageToWorkstation(int damageAmount)
+    // A raider's share is often less than one health, so fractions wait for the next hit. One running total: the player has one caravan.
+    private int RaidDamageToWorkstation(int damageAmount)
     {
-        return damageAmount <= 0 ? 0 : math.max(1, (int)math.round(damageAmount * ConstGameData.Combat.RAID_DAMAGE_SHARE_TO_WORKSTATION));
+        raidDamageCarriedOver += damageAmount * ConstGameData.Combat.RAID_DAMAGE_SHARE_TO_WORKSTATION;
+        int wholeDamage = (int)math.floor(raidDamageCarriedOver);
+        raidDamageCarriedOver -= wholeDamage;
+        return wholeDamage;
     }
 
     // Mirrors EnemyAwarenessSystem: hostile means the source's faction is in the target's AttackFaction buffer.

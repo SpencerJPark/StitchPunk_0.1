@@ -12,7 +12,7 @@
 
 - [ ] Fell a tree, leave the logs, save, pick them up, load: the logs lie there again and your wood is what it was.
 - [ ] Use up a scrap heap, save, stop Play, start Play, load: the heap is gone. Load a save from before you used it up: it is back.
-- [ ] Let a raid reach the caravan: four raiders take over a minute to wreck it, not ten seconds. Still too fast, or too slow now?
+- [ ] Let a raid reach the caravan: four raiders take about a minute and a half to wreck it, not ten seconds. Still too fast, or too slow now?
 **Saves from before this change** load as before; they just hold no camp.
 
 **Played by Claude on 2026-12-16** with injected keys and screenshots: quickload in the same session, after stopping and starting Play, in the seat, in build mode from the seat, at the reins, with three zombies at work, and with a raid on its way. Not played: loading from the title screen, and ruins of abandoned buildings (code only).

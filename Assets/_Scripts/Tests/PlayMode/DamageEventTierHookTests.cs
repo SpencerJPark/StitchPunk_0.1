@@ -93,9 +93,9 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         // A raid used to wreck the caravan in ten seconds.
-        [TestCase(true, 1)]
-        [TestCase(false, 8)]
-        public void ARaidersClaw_TakesOnlyAShareFromThePlayersCaravan(bool attackerIsRaider, int expectedDamage)
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RaidersTakeOnlyAShareFromThePlayersCaravan(bool attackerIsRaider)
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity caravanEntity = entityManager.CreateEntity(typeof(Workstation));
@@ -103,9 +103,11 @@ namespace StitchPunk.Tests.PlayMode
             Entity attackerEntity = CreateUnit(entityManager, isImmortal: false);
             if (attackerIsRaider) entityManager.AddComponent<RaidAttacker>(attackerEntity);
 
-            DeliverHit(caravanEntity, attackerEntity, 8);
+            const int hitCount = 20;
+            for (int hitIndex = 0; hitIndex < hitCount; hitIndex++) DeliverHit(caravanEntity, attackerEntity, 8);
 
-            Assert.AreEqual(200 - expectedDamage, entityManager.GetComponentData<Health>(caravanEntity).healthAmount);
+            float share = attackerIsRaider ? ConstGameData.Combat.RAID_DAMAGE_SHARE_TO_WORKSTATION : 1f;
+            Assert.AreEqual(hitCount * 8 * share, 200 - entityManager.GetComponentData<Health>(caravanEntity).healthAmount, 1f);
         }
 
         [Test]
