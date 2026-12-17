@@ -25,7 +25,8 @@ Spec and every choice: `Specs/BodySacks_System.md`. Numbers: `ConstGameData.Gath
 - A sack lying behind the caravan is picked up, not the work table opened (that was broken at first).
 - Revive with 4 cost one round; the zombie, given a gather order by script, brought a sack in.
 - F5/F9 with the sack on the shoulder and on the ground. Dying drops it (death set by script).
-- EditMode 787/787, PlayMode 614/614, with the camp and ground saves merged in; save, load and loading a body played again on that.
+- Carrying measured 15% slower at the same frame time (2.19 against 2.56-2.59 m/s), and back to full after putting the sack down.
+- EditMode 787/787, PlayMode 616/616, with the camp and ground saves merged in; save, load and loading a body played again on that.
 
 ## Known
 
