@@ -62,7 +62,7 @@ MonoBehaviour:
   - name: Battery
     index: 13
     source: {fileID: 0}
-  - name: Spare1
+  - name: Sack
     index: 14
     source: {fileID: 0}
   - name: Spare2

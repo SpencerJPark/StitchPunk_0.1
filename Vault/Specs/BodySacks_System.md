@@ -39,4 +39,5 @@ Everything below the quote is the director's choice and free to change. Numbers:
 - `PlayerBagBodySystem` (GatherInput, before `PlayerHarvestSystem`): bag, pick up.
 - `BodySackRules` holds the questions the systems and `InteractPromptPresenter` both ask.
 - A carried sack is moved to another physics world, so its collider cannot push the player.
+- The carried sack is turned side-on to the camera every frame; seen from its end it looks like a box.
 - Art: `Tools/world_card_art/draw_body_sack.py` draws the burlap into the `Sack` cell; `WorldCardArtLayouts` cuts it and folds it into the `BodySack` shape.

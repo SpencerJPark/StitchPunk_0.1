@@ -929,4 +929,214 @@ MonoBehaviour:
     isFoundByIslandFinder: 0
     outputMesh: {fileID: 0}
     outputPath: 
+  - stableId: 71a793d22e3e4ba89ac70c6783903619
+    name: Foot1
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 42.239998, y: 12.8}
+    - {x: 85.76, y: 12.8}
+    - {x: 101.119995, y: 82.109375}
+    - {x: 26.880001, y: 82.109375}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 64, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 4896b7c0c7fb40e2951df8e04ac6ede6
+    name: Body1
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 26.880001, y: 82.109375}
+    - {x: 101.119995, y: 82.109375}
+    - {x: 101.119995, y: 338.10938}
+    - {x: 26.880001, y: 338.10938}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 64, y: 82.109375}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: d3612092f9f24c129787aad99a02e100
+    name: Shoulder1
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 26.880001, y: 338.10938}
+    - {x: 101.119995, y: 338.10938}
+    - {x: 72.96, y: 429.08847}
+    - {x: 55.04, y: 429.08847}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 64, y: 338.10938}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: dc39b7ede880452a8280ee1f7138989f
+    name: Ruffle1
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 55.04, y: 429.08847}
+    - {x: 72.96, y: 429.08847}
+    - {x: 84.479996, y: 472.36307}
+    - {x: 43.52, y: 472.36307}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 64, y: 429.08847}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 9101c46623104ecda595868d699346ab
+    name: Foot2
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 170.24, y: 12.8}
+    - {x: 213.76, y: 12.8}
+    - {x: 229.12, y: 82.109375}
+    - {x: 154.88, y: 82.109375}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 192, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 473eb81f7fc943e2b86e46c53207dde0
+    name: Body2
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 154.88, y: 82.109375}
+    - {x: 229.12, y: 82.109375}
+    - {x: 229.12, y: 338.10938}
+    - {x: 154.88, y: 338.10938}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 192, y: 82.109375}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 68afa861ef9849b9813564384566a691
+    name: Shoulder2
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 154.88, y: 338.10938}
+    - {x: 229.12, y: 338.10938}
+    - {x: 200.96, y: 429.08847}
+    - {x: 183.04, y: 429.08847}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 192, y: 338.10938}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: df81340144604b049ce9bed7c9d15850
+    name: Ruffle2
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 183.04, y: 429.08847}
+    - {x: 200.96, y: 429.08847}
+    - {x: 212.48, y: 472.36307}
+    - {x: 171.52, y: 472.36307}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 192, y: 429.08847}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: f917be048dfd49eebbbc3a4720634da6
+    name: Foot3
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 298.24, y: 12.8}
+    - {x: 341.76, y: 12.8}
+    - {x: 357.12, y: 82.109375}
+    - {x: 282.88, y: 82.109375}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 320, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 17b808634f64411bb9b4856f99e0447e
+    name: Body3
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 282.88, y: 82.109375}
+    - {x: 357.12, y: 82.109375}
+    - {x: 357.12, y: 338.10938}
+    - {x: 282.88, y: 338.10938}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 320, y: 82.109375}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 2a7a465fa05a433ab584fd7376c915a3
+    name: Shoulder3
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 282.88, y: 338.10938}
+    - {x: 357.12, y: 338.10938}
+    - {x: 328.96, y: 429.08847}
+    - {x: 311.04, y: 429.08847}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 320, y: 338.10938}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: cf95ee6010984d83a2c061fe8418324d
+    name: Ruffle3
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 311.04, y: 429.08847}
+    - {x: 328.96, y: 429.08847}
+    - {x: 340.48, y: 472.36307}
+    - {x: 299.52, y: 472.36307}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 320, y: 429.08847}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: a467c5a7d82e4ace813d197fc7685442
+    name: End
+    sliceName: Sack
+    kind: 0
+    outlinePixels:
+    - {x: 475.44943, y: 98.560005}
+    - {x: 437.76, y: 120.32001}
+    - {x: 400.0706, y: 98.560005}
+    - {x: 400.0706, y: 55.039993}
+    - {x: 437.76, y: 33.280003}
+    - {x: 475.44943, y: 55.040012}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 437.76, y: 76.8}
+    vertexBudget: 6
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
   generatedSliceNames: []

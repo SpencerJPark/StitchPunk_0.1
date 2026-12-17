@@ -1,0 +1,484 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: BodySack_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Foot 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Foot2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Body 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Body2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Shoulder 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Shoulder2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ruffle 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Ruffle2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Foot 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Foot3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Body 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Body3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Shoulder 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Shoulder3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ruffle 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Ruffle3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Foot 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Foot1
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Body 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Body1
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Shoulder 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Shoulder1
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ruffle 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Ruffle1
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Foot 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Foot2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Body 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Body2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Shoulder 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Shoulder2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ruffle 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Ruffle2
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Foot 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Foot3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Body 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Body3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Shoulder 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Shoulder3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ruffle 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/Ruffle3
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: End
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Sack/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: 0.1275, y: 0.1775352}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 257.50436
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: 332.50323
+      yawDegrees: 295.641
+    - centre: {x: 0.21749999, y: 0.12557368}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 270
+      drawing: 0
+      forward: 0.6
+      pitchDegrees: 330
+      yawDegrees: 270
+    - centre: {x: 0.21749999, y: 0.12557368}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 287.19843
+      drawing: 0
+      forward: -0.4
+      pitchDegrees: 335.03433
+      yawDegrees: 233.74615
+    - centre: {x: 0.0525, y: 0.22083648}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 255.0932
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 333.6612
+      yawDegrees: 300.96375
+    - centre: {x: 0.1275, y: 0.3247595}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 282.49564
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: 27.496738
+      yawDegrees: 295.641
+    - centre: {x: 0.21749999, y: 0.37672102}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 270
+      drawing: 0
+      forward: 0.6
+      pitchDegrees: 30.000004
+      yawDegrees: 270
+    - centre: {x: 0.21749999, y: 0.37672102}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 252.80159
+      drawing: 0
+      forward: -0.4
+      pitchDegrees: 24.965654
+      yawDegrees: 233.74615
+    - centre: {x: 0.0525, y: 0.28145826}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 284.90683
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 26.338816
+      yawDegrees: 300.96375
+    - centre: {x: -0.0000000064353793, y: 0.3983717}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.000006524655
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: 67.427734
+      yawDegrees: 0.000006024841
+    - centre: {x: -0.000000010978, y: 0.5022947}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.6
+      pitchDegrees: 90
+      yawDegrees: 0.000002504478
+    - centre: {x: -0.000000010978, y: 0.5022947}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0.4
+      pitchDegrees: 57.58096
+      yawDegrees: 180
+    - centre: {x: -0.0000000026498619, y: 0.31176913}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.0000054317175
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 62.542923
+      yawDegrees: 0.00000481987
+    - centre: {x: -0.1275, y: 0.32475954}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 77.50436
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: 27.496738
+      yawDegrees: 64.359
+    - centre: {x: -0.21749999, y: 0.37672105}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 90
+      drawing: 0
+      forward: 0.6
+      pitchDegrees: 30.000004
+      yawDegrees: 90
+    - centre: {x: -0.21749999, y: 0.37672105}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 107.19843
+      drawing: 0
+      forward: -0.4
+      pitchDegrees: 24.965664
+      yawDegrees: 126.25384
+    - centre: {x: -0.0525, y: 0.28145826}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 75.09318
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 26.338816
+      yawDegrees: 59.036255
+    - centre: {x: -0.1275, y: 0.1775352}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 102.49564
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: 332.50323
+      yawDegrees: 64.35899
+    - centre: {x: -0.21749999, y: 0.1255737}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 90
+      drawing: 0
+      forward: 0.6
+      pitchDegrees: 330
+      yawDegrees: 90
+    - centre: {x: -0.21749999, y: 0.1255737}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 72.801575
+      drawing: 0
+      forward: -0.4
+      pitchDegrees: 335.03433
+      yawDegrees: 126.25384
+    - centre: {x: -0.0525, y: 0.22083648}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 104.906815
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 333.6612
+      yawDegrees: 59.036247
+    - centre: {x: 0, y: 0.25114736}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 30.000002
+      drawing: 0
+      forward: 0.85
+      pitchDegrees: -0
+      yawDegrees: 0
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

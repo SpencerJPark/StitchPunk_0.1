@@ -108,7 +108,7 @@ MonoBehaviour:
   amount: 1
   harvestSeconds: 0.6
   loadPerTrip: 1
-  nodeName: Body
+  nodeName: Body sack
   interactVerb: Pick up
   fullScale: 1
   emptyScale: 1

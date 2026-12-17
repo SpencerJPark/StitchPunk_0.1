@@ -79,7 +79,7 @@ public partial struct PlayerBagBodySystem : ISystem
     {
         Entity sack = entityManager.Instantiate(sackPrefab);
         entityManager.SetComponentData(sack, LocalTransform.FromPositionRotation(
-            position, quaternion.RotateY(math.radians(ConstGameData.Gathering.BODY_SACK_GROUND_YAW_DEGREES))));
+            position, quaternion.RotateY(math.radians(ConstGameData.Gathering.BODY_SACK_YAW_DEGREES))));
         PlayerBodyCarrySystem.PlaySound(entityManager, SoundType.Pickup, sack);
 
         // The same way out as a body hauled off by a zombie: back to the pool it came from.
@@ -93,8 +93,7 @@ public partial struct PlayerBagBodySystem : ISystem
         PlayerBodyCarrySystem.SetCanBeTaken(entityManager, sack, false);
         // Parented, so it keeps up with the player whatever moves them.
         entityManager.AddComponentData(sack, new Parent { Value = playerEntity });
-        entityManager.SetComponentData(sack, LocalTransform.FromPositionRotation(
-            math.up() * ConstGameData.Gathering.BODY_SACK_CARRY_HEIGHT_METRES, quaternion.RotateY(math.radians(90f))));
+        PlayerBodyCarrySystem.HoldAcrossTheShoulder(entityManager, playerEntity, sack);
 
         entityManager.SetComponentData(playerEntity, new PlayerBodyCarry { sack = sack, unloadPlace = Entity.Null });
         entityManager.SetComponentEnabled<PlayerBodyCarry>(playerEntity, true);

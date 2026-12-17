@@ -571,9 +571,9 @@ public static class ConstGameData
 
         // PlayerBagBodySystem: E held this long over a dead NPC ties it up in a sack
         public const float BAG_BODY_SECONDS = 1.5f;
-        public const float BODY_SACK_CARRY_HEIGHT_METRES = 1.3f;
-        // Across the view, so a sack on the ground shows its side
-        public const float BODY_SACK_GROUND_YAW_DEGREES = 75f;
+        public const float BODY_SACK_CARRY_HEIGHT_METRES = 1.45f;
+        // Across the view, so a sack shows its side on the ground and on the shoulder
+        public const float BODY_SACK_YAW_DEGREES = 75f;
         // PlayerBodyCarrySystem: this close to the caravan's back edge, and behind it, E loads the body
         public const float BODY_SACK_LOAD_REACH_METRES = 3f;
         public const float BODY_SACK_PUT_DOWN_DISTANCE_METRES = 0.9f;

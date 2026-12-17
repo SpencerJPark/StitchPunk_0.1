@@ -30,6 +30,8 @@ public partial struct PlayerBodyCarrySystem : ISystem
             return;
         }
 
+        HoldAcrossTheShoulder(entityManager, playerEntity, sack);
+
         Entity unloadPlace = BodySackRules.FindUnloadPlace(entityManager, playerEntity);
         entityManager.SetComponentData(playerEntity, new PlayerBodyCarry { sack = sack, unloadPlace = unloadPlace });
 
@@ -45,6 +47,15 @@ public partial struct PlayerBodyCarrySystem : ISystem
             return;
         }
         if (interactPressed) Unload(entityManager, playerEntity, sack, unloadPlace);
+    }
+
+    // Side on to the camera whichever way the player turns: from its end a sack looks like a box.
+    public static void HoldAcrossTheShoulder(EntityManager entityManager, Entity playerEntity, Entity sack)
+    {
+        quaternion playerRotation = entityManager.GetComponentData<LocalTransform>(playerEntity).Rotation;
+        quaternion acrossTheView = quaternion.RotateY(math.radians(ConstGameData.Gathering.BODY_SACK_YAW_DEGREES));
+        entityManager.SetComponentData(sack, LocalTransform.FromPositionRotation(
+            math.up() * ConstGameData.Gathering.BODY_SACK_CARRY_HEIGHT_METRES, math.mul(math.inverse(playerRotation), acrossTheView)));
     }
 
     private static void Unload(EntityManager entityManager, Entity playerEntity, Entity sack, Entity unloadPlace)
@@ -82,7 +93,7 @@ public partial struct PlayerBodyCarrySystem : ISystem
 
         entityManager.RemoveComponent<Parent>(sack);
         entityManager.SetComponentData(sack, LocalTransform.FromPositionRotation(
-            sackPosition, quaternion.RotateY(math.radians(ConstGameData.Gathering.BODY_SACK_GROUND_YAW_DEGREES))));
+            sackPosition, quaternion.RotateY(math.radians(ConstGameData.Gathering.BODY_SACK_YAW_DEGREES))));
         entityManager.SetComponentData(sack, new BodySack { carrier = Entity.Null });
         SetCanBeTaken(entityManager, sack, true);
         entityManager.SetComponentEnabled<PlayerBodyCarry>(playerEntity, false);
