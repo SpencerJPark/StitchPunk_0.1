@@ -182,7 +182,8 @@ public partial struct PlayerHarvestSystem : ISystem
                 if (node.remaining <= 0)
                 {
                     playerHarvestEnabled.ValueRW = false;
-                    if (!SystemAPI.HasComponent<HarvestableNodeKey>(nodeEntity) && !SystemAPI.HasComponent<KeepWhenEmptied>(nodeEntity))
+                    if (!SystemAPI.HasComponent<HarvestableNodeKey>(nodeEntity) && !SystemAPI.HasComponent<KeepWhenEmptied>(nodeEntity)
+                        && !SystemAPI.HasComponent<PlacedResourceNode>(nodeEntity))
                         nodesToDestroy.Add(nodeEntity);
                 }
             }

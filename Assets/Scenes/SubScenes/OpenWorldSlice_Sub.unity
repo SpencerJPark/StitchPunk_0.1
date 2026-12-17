@@ -2504,6 +2504,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::GatheringPrefabsAuthoring
   salvagePilePrefab: {fileID: 2705648779237216001, guid: 32de410354474480a9c5eb19caf80f77, type: 3}
+  logPrefab: {fileID: 3110453655445906058, guid: bbf8e59ae7c947d6bfa2b7bd6c9e6338, type: 3}
 --- !u!4 &553852384
 Transform:
   m_ObjectHideFlags: 0

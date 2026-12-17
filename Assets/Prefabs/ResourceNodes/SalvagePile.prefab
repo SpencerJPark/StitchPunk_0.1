@@ -67,6 +67,7 @@ GameObject:
   - component: {fileID: 8814832143548045116}
   - component: {fileID: 5865946542483280680}
   - component: {fileID: 5372532559276210430}
+  - component: {fileID: 6120947385512360771}
   m_Layer: 6
   m_Name: SalvagePile
   m_TagString: Untagged
@@ -132,3 +133,15 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.8, y: 0.9, z: 1.1}
   m_Center: {x: 0, y: 0.45, z: 0.15}
+--- !u!114 &6120947385512360771
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2705648779237216001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c1e5b0a94d24f6f8b3d2a6e51c09f47, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: StitchPunk.Authoring::SalvagePileAuthoring

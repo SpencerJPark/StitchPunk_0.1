@@ -22,6 +22,8 @@ public partial struct DamageEventSystem : ISystem
     private ComponentLookup<Immortal>     immortalLookup;
     private ComponentLookup<TierPromotionRequest> tierPromotionRequestLookup;
     private ComponentLookup<LocalTransform> localTransformLookup;
+    private ComponentLookup<RaidAttacker> raidAttackerLookup;
+    private ComponentLookup<Workstation>  workstationLookup;
     private Entity witnessEventsEntity;
 
     [BurstCompile]
@@ -33,6 +35,8 @@ public partial struct DamageEventSystem : ISystem
         immortalLookup             = state.GetComponentLookup<Immortal>(true);
         tierPromotionRequestLookup = state.GetComponentLookup<TierPromotionRequest>(false);
         localTransformLookup       = state.GetComponentLookup<LocalTransform>(true);
+        raidAttackerLookup         = state.GetComponentLookup<RaidAttacker>(true);
+        workstationLookup          = state.GetComponentLookup<Workstation>(true);
 
         // Later systems in CombatReactionSystemGroup read this list on the main thread after this system.
         witnessEventsEntity = state.EntityManager.CreateEntity();
@@ -77,6 +81,8 @@ public partial struct DamageEventSystem : ISystem
         immortalLookup.Update(ref state);
         tierPromotionRequestLookup.Update(ref state);
         localTransformLookup.Update(ref state);
+        raidAttackerLookup.Update(ref state);
+        workstationLookup.Update(ref state);
 
         healthLookup.Update(ref state);
         threatLookup.Update(ref state);
@@ -167,6 +173,8 @@ public partial struct DamageEventSystem : ISystem
             Health health = healthLookup[target];
             int healthBefore = health.healthAmount;
             int appliedDamage = ClampBrawlDamageToFloor(damageEvent.sourceEntity, target, health, damageEvent.damageAmount);
+            if (raidAttackerLookup.HasComponent(damageEvent.sourceEntity) && workstationLookup.HasComponent(target))
+                appliedDamage = RaidDamageToWorkstation(appliedDamage);
             health.healthAmount -= appliedDamage;
 
             // A structure (the workstation) has no Dead: it bottoms out at 0 HP and CaravanBrokenSystem / WorkstationDestroyedSystem take it from there.
@@ -176,7 +184,7 @@ public partial struct DamageEventSystem : ISystem
 
             if (healthLogging)
                 LogUtil.Log(ref ecb,
-                    $"[Damage] Entity {target.Index} took {damageEvent.damageAmount} dmg. HP: {healthBefore}->{health.healthAmount}",
+                    $"[Damage] Entity {target.Index} took {appliedDamage} dmg. HP: {healthBefore}->{health.healthAmount}",
                     LogLevel.Info, timestamp, category: LogCategory.Health);
 
             if (health.healthAmount <= 0)
@@ -242,6 +250,12 @@ public partial struct DamageEventSystem : ISystem
         int brawlFloor = (int)math.ceil(ConstGameData.Combat.BRAWL_HEALTH_FLOOR_FRACTION * health.healthAmountMax);
         int allowedDamage = health.healthAmount - brawlFloor;
         return math.clamp(damageAmount, 0, math.max(allowedDamage, 0));
+    }
+
+    // Never rounded down to nothing, or a raid of weak hitters could not break in at all.
+    private static int RaidDamageToWorkstation(int damageAmount)
+    {
+        return damageAmount <= 0 ? 0 : math.max(1, (int)math.round(damageAmount * ConstGameData.Combat.RAID_DAMAGE_SHARE_TO_WORKSTATION));
     }
 
     // Mirrors EnemyAwarenessSystem: hostile means the source's faction is in the target's AttackFaction buffer.

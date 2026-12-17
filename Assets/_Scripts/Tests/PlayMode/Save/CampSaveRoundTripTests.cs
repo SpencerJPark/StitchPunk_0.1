@@ -136,9 +136,8 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void ASaveMadeAtTheReins_PutsThePlayerBesideTheParkedCaravan()
+        public void ASaveMadeAtTheReins_LeavesThePlayerDriving()
         {
-            entityManager.SetComponentData(caravan, LocalTransform.FromPosition(new float3(30f, 0f, 0f)));
             entityManager.SetComponentData(player, new DrivingCaravan { caravan = caravan });
             entityManager.SetComponentEnabled<DrivingCaravan>(player, true);
             entityManager.SetComponentEnabled<CaravanDriving>(caravan, true);
@@ -146,13 +145,33 @@ namespace StitchPunk.Tests.PlayMode
             string save = Save();
             entityManager.DestroyEntity(player);
             player = CreatePlayer();
+            entityManager.SetComponentEnabled<CaravanDriving>(caravan, false);
+            entityManager.SetComponentEnabled<CaravanParked>(caravan, true);
+
+            Load(save);
+            testWorld.GetOrCreateSystem<CaravanLinkSystem>().Update(testWorld.Unmanaged);
+
+            Assert.IsTrue(entityManager.IsComponentEnabled<DrivingCaravan>(player));
+            Assert.AreEqual(caravan, entityManager.GetComponentData<DrivingCaravan>(player).caravan);
+            Assert.IsTrue(entityManager.IsComponentEnabled<CaravanDriving>(caravan));
+            Assert.AreEqual(player, entityManager.GetComponentData<CaravanDriving>(caravan).driver);
+            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanParked>(caravan));
+        }
+
+        [Test]
+        public void ASaveMadeOnFoot_StopsTheCaravanThePlayerIsDriving()
+        {
+            string save = Save();
+            entityManager.SetComponentData(player, new DrivingCaravan { caravan = caravan });
             entityManager.SetComponentEnabled<DrivingCaravan>(player, true);
+            entityManager.SetComponentEnabled<CaravanDriving>(caravan, true);
+            entityManager.SetComponentEnabled<CaravanParked>(caravan, false);
 
             Load(save);
 
             Assert.IsFalse(entityManager.IsComponentEnabled<DrivingCaravan>(player));
+            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanDriving>(caravan));
             Assert.IsTrue(entityManager.IsComponentEnabled<CaravanParked>(caravan));
-            Assert.AreEqual(32f, entityManager.GetComponentData<LocalTransform>(player).Position.x, 0.001f);
         }
 
         [Test]

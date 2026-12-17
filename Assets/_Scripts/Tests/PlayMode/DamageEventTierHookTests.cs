@@ -92,6 +92,22 @@ namespace StitchPunk.Tests.PlayMode
                 entityManager.GetComponentData<TierPromotionRequest>(attackerEntity).reason);
         }
 
+        // A raid used to wreck the caravan in ten seconds.
+        [TestCase(true, 1)]
+        [TestCase(false, 8)]
+        public void ARaidersClaw_TakesOnlyAShareFromThePlayersCaravan(bool attackerIsRaider, int expectedDamage)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity caravanEntity = entityManager.CreateEntity(typeof(Workstation));
+            entityManager.AddComponentData(caravanEntity, new Health { healthAmount = 200, healthAmountMax = 200 });
+            Entity attackerEntity = CreateUnit(entityManager, isImmortal: false);
+            if (attackerIsRaider) entityManager.AddComponent<RaidAttacker>(attackerEntity);
+
+            DeliverHit(caravanEntity, attackerEntity, 8);
+
+            Assert.AreEqual(200 - expectedDamage, entityManager.GetComponentData<Health>(caravanEntity).healthAmount);
+        }
+
         [Test]
         public void ImmortalTarget_KeepsItsHealth_AndIsNotPromoted()
         {

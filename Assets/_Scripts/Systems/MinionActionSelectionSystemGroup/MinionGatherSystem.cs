@@ -22,6 +22,7 @@ public partial struct MinionGatherSystem : ISystem
     private ComponentLookup<Faction>                 _factionLookup;
     private ComponentLookup<HarvestableNodeKey>      _harvestableNodeKeyLookup;
     private ComponentLookup<KeepWhenEmptied>         _keepWhenEmptiedLookup;
+    private ComponentLookup<PlacedResourceNode>      _placedResourceNodeLookup;
     private ComponentLookup<LogPiece>                _logPieceLookup;
     private ComponentLookup<TreeFelling>             _treeFellingLookup;
     private ComponentLookup<LocalTransform>          _transformLookup;
@@ -43,6 +44,7 @@ public partial struct MinionGatherSystem : ISystem
         _factionLookup      = state.GetComponentLookup<Faction>(true);
         _harvestableNodeKeyLookup = state.GetComponentLookup<HarvestableNodeKey>(true);
         _keepWhenEmptiedLookup = state.GetComponentLookup<KeepWhenEmptied>(true);
+        _placedResourceNodeLookup = state.GetComponentLookup<PlacedResourceNode>(true);
         _logPieceLookup     = state.GetComponentLookup<LogPiece>(false);
         _treeFellingLookup  = state.GetComponentLookup<TreeFelling>(false);
         _transformLookup    = state.GetComponentLookup<LocalTransform>(true);
@@ -65,6 +67,7 @@ public partial struct MinionGatherSystem : ISystem
         _factionLookup.Update(ref state);
         _harvestableNodeKeyLookup.Update(ref state);
         _keepWhenEmptiedLookup.Update(ref state);
+        _placedResourceNodeLookup.Update(ref state);
         _logPieceLookup.Update(ref state);
         _treeFellingLookup.Update(ref state);
         _transformLookup.Update(ref state);
@@ -90,6 +93,7 @@ public partial struct MinionGatherSystem : ISystem
             factionLookup       = _factionLookup,
             harvestableNodeKeyLookup = _harvestableNodeKeyLookup,
             keepWhenEmptiedLookup = _keepWhenEmptiedLookup,
+            placedResourceNodeLookup = _placedResourceNodeLookup,
             logPieceLookup      = _logPieceLookup,
             treeFellingLookup   = _treeFellingLookup,
             transformLookup     = _transformLookup,
@@ -132,6 +136,7 @@ public partial struct MinionGatherJob : IJobEntity
     [ReadOnly] public ComponentLookup<Faction>              factionLookup;
     [ReadOnly] public ComponentLookup<HarvestableNodeKey>   harvestableNodeKeyLookup;
     [ReadOnly] public ComponentLookup<KeepWhenEmptied>      keepWhenEmptiedLookup;
+    [ReadOnly] public ComponentLookup<PlacedResourceNode>   placedResourceNodeLookup;
     [ReadOnly] public ComponentLookup<LocalTransform>       transformLookup;
     [ReadOnly] public ComponentLookup<Workstation>          workstationLookup;
     [ReadOnly] public NativeArray<Entity>                   nodeEntities;
@@ -302,7 +307,9 @@ public partial struct MinionGatherJob : IJobEntity
             resourceNodeLookup[harvestedNode] = resourceNode;
             nodeEmptied = resourceNode.remaining <= 0;
             // A keyed node (a terrain tree) stays as a stump; the harvested-node ledger regrows it. A KeepWhenEmptied node (the smelter) stays too.
-            if (nodeEmptied && !harvestableNodeKeyLookup.HasComponent(harvestedNode) && !keepWhenEmptiedLookup.HasComponent(harvestedNode)) commandBuffer.DestroyEntity(harvestedNode);
+            // One the scene was built with is put away by PlacedNodePutAwaySystem.
+            if (nodeEmptied && !harvestableNodeKeyLookup.HasComponent(harvestedNode) && !keepWhenEmptiedLookup.HasComponent(harvestedNode)
+                && !placedResourceNodeLookup.HasComponent(harvestedNode)) commandBuffer.DestroyEntity(harvestedNode);
         }
 
         // Pick the follow-up now: after the node is gone its position is no longer known.

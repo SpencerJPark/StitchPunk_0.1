@@ -4,7 +4,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Transforms;
 
-// Writes the player's caravan, buildings, wires, ruins and the zombies' jobs into the progress layer. Buildings are not MomentPersist: that layer is
+// Writes the player's caravan, buildings, wires, ruins, the zombies' jobs and what lies on the ground (GroundSave) into the progress layer. Buildings are not MomentPersist: that layer is
 // dropped whole when any component changes, and a camp must outlive an update. CampRestoreSystem reads it back.
 public static class CampSaveCapture
 {
@@ -23,6 +23,7 @@ public static class CampSaveCapture
             wires = CaptureWires(entityManager, indexOfBuilding),
             ruins = CaptureRuins(entityManager),
             zombieJobs = CaptureZombieJobs(entityManager, indexOfBuilding),
+            ground = GroundSave.Capture(entityManager),
         };
     }
 
@@ -32,8 +33,9 @@ public static class CampSaveCapture
         if (caravan == Entity.Null) return record;
 
         record.exists = true;
-        record.playerWasAboard = CampSaveQueries.IsSeatedInside(entityManager, playerEntity)
-            || (CampSaveQueries.IsDriving(entityManager, playerEntity) && entityManager.GetComponentData<DrivingCaravan>(playerEntity).caravan == caravan);
+        record.playerWasDriving = CampSaveQueries.IsDriving(entityManager, playerEntity)
+            && entityManager.GetComponentData<DrivingCaravan>(playerEntity).caravan == caravan;
+        record.playerWasAboard = record.playerWasDriving || CampSaveQueries.IsSeatedInside(entityManager, playerEntity);
 
         LocalTransform transform = entityManager.GetComponentData<LocalTransform>(caravan);
         record.position = transform.Position;

@@ -297,7 +297,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         lastKnownMountedState = mounted;
         if (mounted) seatLeaveKeyArmed = false;
 
-        RouteActionMapChange(mounted ? ActionMaps.ControlUnits : ActionMaps.Player);
+        RouteActionMapChange(mounted ? ActionMaps.ControlUnits : MapForWhatThePlayerIsDoing());
     }
 
     // Mirrors WatchWorkstationMount: ECS decides when the player is driving (board, park, wreck), this follows.
@@ -309,7 +309,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         if (driving == lastKnownDrivingState) return;
         lastKnownDrivingState = driving;
 
-        RouteActionMapChange(driving ? ActionMaps.Vehicle : ActionMaps.Player);
+        RouteActionMapChange(driving ? ActionMaps.Vehicle : MapForWhatThePlayerIsDoing());
     }
 
     // Mirrors WatchCaravanDriving: ECS opens and closes camp build mode, this follows.
@@ -322,10 +322,20 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         lastKnownBuildModeState = buildOpen;
 
         // Build mode opened from the seat leaves the player mounted, so closing it returns to the seat.
-        bool stillMounted = entityManager.HasComponent<WorkstationMounted>(playerEntity)
-            && entityManager.IsComponentEnabled<WorkstationMounted>(playerEntity);
-        ActionMaps closedMap = stillMounted ? ActionMaps.ControlUnits : ActionMaps.Player;
-        RouteActionMapChange(buildOpen ? ActionMaps.Build : closedMap);
+        RouteActionMapChange(buildOpen ? ActionMaps.Build : MapForWhatThePlayerIsDoing());
+    }
+
+    // A load can end one state and start another in the same frame, so leaving a state must not assume the player is on foot.
+    private ActionMaps MapForWhatThePlayerIsDoing()
+    {
+        if (IsPlayerStateOn<PlayerBuildMode>()) return ActionMaps.Build;
+        if (IsPlayerStateOn<DrivingCaravan>()) return ActionMaps.Vehicle;
+        return requireWorkstationForUnitControl && IsPlayerStateOn<WorkstationMounted>() ? ActionMaps.ControlUnits : ActionMaps.Player;
+    }
+
+    private bool IsPlayerStateOn<TState>() where TState : unmanaged, IComponentData, IEnableableComponent
+    {
+        return entityManager.HasComponent<TState>(playerEntity) && entityManager.IsComponentEnabled<TState>(playerEntity);
     }
 
     private void RouteActionMapChange(ActionMaps newMap)

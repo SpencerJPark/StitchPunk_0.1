@@ -367,6 +367,9 @@ public static class ConstGameData
         // Muzzle speed used when a gun's item data has no projectile speed (AI and player guns alike).
         public const float FALLBACK_PROJECTILE_SPEED = 25f;
 
+        // DamageEventSystem: how much of a raider's hit the player's caravan takes. A claw does 8, so each one costs it 1 of its 200 health.
+        public const float RAID_DAMAGE_SHARE_TO_WORKSTATION = 0.125f;
+
         // FakeRagdollPoseSystem
         public const float FAKE_RAGDOLL_FLAIL_RADIANS_PER_SECOND = 11f;
         public const float FAKE_RAGDOLL_LYING_FLAIL_STRENGTH = 0.35f;

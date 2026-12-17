@@ -54,6 +54,35 @@ public class CampRecord
     public WireRecord[] wires;
     public RuinRecord[] ruins;
     public ZombieJobRecord[] zombieJobs;
+    public GroundRecord ground;
+}
+
+// What lies about to be gathered. Which trees are cut is in HarvestedNodeLedgerSnapshot.
+[Serializable]
+public class GroundRecord
+{
+    public bool hasData; // false in saves from before the ground was saved
+    public LooseItemRecord[] looseItems;
+    public PlacedNodeRecord[] placedNodes;
+}
+
+// A log, or a pile of scrap something dropped.
+[Serializable]
+public class LooseItemRecord
+{
+    public bool isLog;
+    public UnityEngine.Vector3 position;
+    public UnityEngine.Quaternion rotation;
+    public int amount;
+    public string carrierPersistId; // the zombie with the log in its arms; empty while it lies on the ground
+}
+
+// A rock, grave, wreck or scrap heap the scene was built with.
+[Serializable]
+public class PlacedNodeRecord
+{
+    public uint nodeKey;
+    public int remaining;
 }
 
 [Serializable]
@@ -61,6 +90,7 @@ public class CaravanRecord
 {
     public bool exists;
     public bool playerWasAboard; // seated inside or at the reins
+    public bool playerWasDriving;
     public UnityEngine.Vector3 position;
     public UnityEngine.Quaternion rotation;
     public float headingDegrees;

@@ -34,6 +34,7 @@ public static class PendingCampRestore
 // Rebuilds the camp CampSaveCapture wrote and joins the loaded player and zombies to it. After the moment commit, because that replaces the bodies.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(MomentSnapshotCommitSystem))]
+[UpdateAfter(typeof(HarvestedNodeLoadSyncSystem))]
 public partial class CampRestoreSystem : SystemBase
 {
     private const float SameWorldNodeMetres = 0.5f;
@@ -63,7 +64,8 @@ public partial class CampRestoreSystem : SystemBase
         {
             bool hasCaravanData = hasCampData && camp.caravan != null && camp.caravan.exists;
             if (hasCaravanData) RestoreCaravan(caravan, camp.caravan);
-            RejoinPlayerToCaravan(playerEntity, caravan, hasCaravanData && camp.caravan.playerWasAboard);
+            RejoinPlayerToCaravan(playerEntity, caravan,
+                hasCaravanData && camp.caravan.playerWasAboard, hasCaravanData && camp.caravan.playerWasDriving);
             SendRaidersBackToCaravan(caravan);
         }
         // A save from before camps were saved says nothing about the buildings, so those standing stay.
@@ -72,7 +74,10 @@ public partial class CampRestoreSystem : SystemBase
         RemoveCampThatStands();
         Entity[] buildings = RestoreBuildings(camp);
         RestoreWires(camp, buildings, caravan);
+        // Before the jobs: a zombie on its way to a log looks for it where it lay.
+        Entity[] looseItems = GroundSave.Restore(EntityManager, camp.ground);
         RestoreZombieJobs(camp, buildings, caravan);
+        GroundSave.GiveCarriedLogsBack(EntityManager, camp.ground, looseItems);
         GiveBackLoadsOfLostWorkers(buildings);
     }
 
@@ -119,7 +124,7 @@ public partial class CampRestoreSystem : SystemBase
         }
     }
 
-    private void RejoinPlayerToCaravan(Entity playerEntity, Entity caravan, bool playerWasAboard)
+    private void RejoinPlayerToCaravan(Entity playerEntity, Entity caravan, bool playerWasAboard, bool playerWasDriving)
     {
         Workstation workstation = EntityManager.GetComponentData<Workstation>(caravan);
         bool isNewBody = workstation.ownerPlayer != playerEntity;
@@ -133,7 +138,7 @@ public partial class CampRestoreSystem : SystemBase
         }
 
         bool isSeatedInside = CampSaveQueries.IsSeatedInside(EntityManager, playerEntity);
-        if (isSeatedInside && (isNewBody || playerWasAboard))
+        if (isSeatedInside && !playerWasDriving && (isNewBody || playerWasAboard))
         {
             WorkstationMounted mounted = EntityManager.GetComponentData<WorkstationMounted>(playerEntity);
             mounted.workstation = caravan;
@@ -154,10 +159,26 @@ public partial class CampRestoreSystem : SystemBase
             EntityManager.SetComponentData(playerEntity, buildMode);
         }
 
-        // Nobody is handed the reins by a load: the caravan stands parked with the player beside it.
+        if (playerWasDriving)
+        {
+            PutAtTheReins(playerEntity, caravan);
+            return;
+        }
         if (CampSaveQueries.IsDriving(EntityManager, playerEntity)) EntityManager.SetComponentEnabled<DrivingCaravan>(playerEntity, false);
         bool isStillRolling = EntityManager.IsComponentEnabled<CaravanDriving>(caravan);
         if (!isSeatedInside && (playerWasAboard || isStillRolling)) CaravanParking.ParkAndStepOut(EntityManager, playerEntity, caravan);
+    }
+
+    // Standing still: rolling on at the saved speed would run the caravan into something before the player's hands are back on the keys.
+    private void PutAtTheReins(Entity playerEntity, Entity caravan)
+    {
+        EntityManager.SetComponentData(playerEntity, new DrivingCaravan { caravan = caravan });
+        EntityManager.SetComponentEnabled<DrivingCaravan>(playerEntity, true);
+        if (EntityManager.HasComponent<CaravanDriveInput>(playerEntity)) EntityManager.SetComponentData(playerEntity, new CaravanDriveInput());
+        if (EntityManager.HasComponent<PlayerBuildMode>(playerEntity)) EntityManager.SetComponentEnabled<PlayerBuildMode>(playerEntity, false);
+        EntityManager.SetComponentData(caravan, new CaravanDriving { driver = playerEntity });
+        EntityManager.SetComponentEnabled<CaravanDriving>(caravan, true);
+        EntityManager.SetComponentEnabled<CaravanParked>(caravan, false);
     }
 
     // The load broke their link to it; without a target they stand about.

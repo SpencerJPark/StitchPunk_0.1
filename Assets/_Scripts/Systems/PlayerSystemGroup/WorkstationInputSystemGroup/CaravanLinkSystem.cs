@@ -31,7 +31,8 @@ public partial struct CaravanLinkSystem : ISystem
             // Writes to the player's components and buffers below wait for nothing on their own (Gotchas.md).
             state.CompleteDependency();
             workstation.ValueRW.ownerPlayer = playerEntity;
-            caravanParkedEnabled.ValueRW = true;
+            // A load can hand over the reins before this link is made.
+            caravanParkedEnabled.ValueRW = !SystemAPI.IsComponentEnabled<CaravanDriving>(caravanEntity);
 
             if (SystemAPI.HasComponent<PlayerWorkstationLink>(playerEntity))
                 SystemAPI.SetComponent(playerEntity, new PlayerWorkstationLink { workstation = caravanEntity });
