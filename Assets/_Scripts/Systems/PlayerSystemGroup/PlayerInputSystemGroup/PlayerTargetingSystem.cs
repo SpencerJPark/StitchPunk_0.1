@@ -38,6 +38,9 @@ public partial struct PlayerTargetingSystem : ISystem
             playerEntity = playerEntity,
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             reachLookup = SystemAPI.GetComponentLookup<PlayerInteractableReach>(true),
+            bodySackLookup = SystemAPI.GetComponentLookup<BodySack>(true),
+            deadLookup = SystemAPI.GetComponentLookup<Dead>(true),
+            factionLookup = SystemAPI.GetComponentLookup<Faction>(true),
             nearestCandidate = nearestCandidate,
             rangeSq = ConstGameData.Player.PLAYER_TARGETING_RANGE_METRES * ConstGameData.Player.PLAYER_TARGETING_RANGE_METRES,
         }.Schedule(state.Dependency);
@@ -66,6 +69,9 @@ public partial struct PlayerTargetingSystem : ISystem
         public Entity playerEntity;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
         [ReadOnly] public ComponentLookup<PlayerInteractableReach> reachLookup;
+        [ReadOnly] public ComponentLookup<BodySack> bodySackLookup;
+        [ReadOnly] public ComponentLookup<Dead> deadLookup;
+        [ReadOnly] public ComponentLookup<Faction> factionLookup;
         public NativeReference<NearestCandidate> nearestCandidate;
         public float rangeSq;
 
@@ -91,10 +97,22 @@ public partial struct PlayerTargetingSystem : ISystem
             }
 
             if (distSq > rangeSq) return;
+            // A caravan is measured from its surface, so next to one it would always beat the body at the player's feet.
+            const float BodyFirstSquared = ConstGameData.Player.BODY_TARGETED_FIRST_WITHIN_METRES * ConstGameData.Player.BODY_TARGETED_FIRST_WITHIN_METRES;
+            if (distSq <= BodyFirstSquared && IsBodyOrSack(candidateEntity)) distSq -= BodyFirstSquared;
+
             if (distSq < nearestCandidate.Value.distanceSquared)
             {
                 nearestCandidate.Value = new NearestCandidate { entity = candidateEntity, distanceSquared = distSq };
             }
+        }
+
+        // Not the player's own fallen zombies: nothing can be done with one, so it must not stand in the way.
+        private bool IsBodyOrSack(Entity candidateEntity)
+        {
+            if (bodySackLookup.HasComponent(candidateEntity)) return true;
+            return deadLookup.HasComponent(candidateEntity) && deadLookup.IsComponentEnabled(candidateEntity)
+                && !(factionLookup.TryGetComponent(candidateEntity, out Faction faction) && faction.factionType == FactionType.Player);
         }
 
         private static float PlanarDistanceToSegment(float3 point, float3 segmentStart, float3 segmentEnd)

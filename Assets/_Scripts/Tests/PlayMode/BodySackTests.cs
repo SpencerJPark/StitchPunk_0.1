@@ -172,6 +172,23 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(entityManager.IsComponentEnabled<OnInteractPlayerInput>(player), "no driving off with a body in hand");
         }
 
+        [TestCase(0.9f, FactionType.Citizens, true)]
+        [TestCase(0.9f, FactionType.Player, false)]   // nothing to do with one, so the caravan stays usable
+        [TestCase(2.5f, FactionType.Citizens, false)]
+        public void BodyAtThePlayersFeet_IsTargetedBeforeTheCaravanTheyLeanOn(float bodyDistance, FactionType faction, bool bodyIsTargeted)
+        {
+            Entity caravan = entityManager.CreateEntity(typeof(PlayerInteractable), typeof(LocalTransform));
+            entityManager.SetComponentData(caravan, LocalTransform.FromPosition(new float3(0f, 0f, 3f)));
+            entityManager.AddComponentData(caravan, new PlayerInteractableReach { localSegmentStart = float3.zero, localSegmentEnd = new float3(0f, 0f, 4f), radius = 2.8f });
+            Entity body = CreateBody(faction, new float3(bodyDistance, 0f, 0f));
+            entityManager.AddComponent<PlayerInteractable>(body);
+
+            testWorld.GetOrCreateSystem<PlayerTargetingSystem>().Update(testWorld.Unmanaged);
+            entityManager.CompleteAllTrackedJobs();
+
+            Assert.AreEqual(bodyIsTargeted ? body : caravan, entityManager.GetComponentData<Target>(player).entity);
+        }
+
         [Test]
         public void SackThatVanished_FreesThePlayersHands()
         {

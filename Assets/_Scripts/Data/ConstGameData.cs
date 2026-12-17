@@ -354,6 +354,8 @@ public static class ConstGameData
 
         // PlayerTargetingSystem
         public const float PLAYER_TARGETING_RANGE_METRES = 5f;
+        // A body or sack this close is picked over anything else, even when leaning on the caravan
+        public const float BODY_TARGETED_FIRST_WITHIN_METRES = 1.5f;
 
         // WorkstationPlacementSystem
         public const float WORKSTATION_PLACEMENT_DISTANCE_IN_FRONT_OF_PLAYER_METRES = 3f;

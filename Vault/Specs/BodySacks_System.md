@@ -37,6 +37,7 @@ Everything below the quote is the director's choice and free to change. Numbers:
 - `PlayerCarryBlocksAttackSystem` (PlayerInput, first) switches the attack inputs off before anything reads them.
 - `PlayerBodyCarrySystem` (WorkstationInput, before `ShopTalkSystem`): load, put down.
 - `PlayerBagBodySystem` (GatherInput, before `PlayerHarvestSystem`): bag, pick up.
+- `PlayerTargetingSystem` picks a body or sack within 1.5 m before anything else; the caravan, measured from its surface, hid every body beside it.
 - `BodySackRules` holds the questions the systems and `InteractPromptPresenter` both ask.
 - A carried sack is moved to another physics world, so its collider cannot push the player.
 - The carried sack is turned side-on to the camera every frame; seen from its end it looks like a box.
