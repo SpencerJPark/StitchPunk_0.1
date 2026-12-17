@@ -104,6 +104,21 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0f, ReadFactor(unit).appliedFactor, Tolerance);
         }
 
+        [TestCase(1f)]
+        [TestCase(0.5f)]   // through shallow water
+        public void CarryingABody_SlowsOnTopOfTheSurfaceAndIsRevertedToo(float surfaceFactor)
+        {
+            Entity unit = CreateUnitWithFactor(surfaceFactor);
+            testWorld.EntityManager.AddComponent<PlayerBodyCarry>(unit);
+            float expectedFactor = surfaceFactor * ConstGameData.Gathering.BODY_SACK_CARRY_SPEED_MULTIPLIER;
+
+            applyHandle.Update(testWorld.Unmanaged);
+            AssertMovementSpeeds(unit, BaseMoveSpeed * expectedFactor, BaseRunSpeed * expectedFactor);
+
+            revertHandle.Update(testWorld.Unmanaged);
+            AssertMovementSpeeds(unit, BaseMoveSpeed, BaseRunSpeed);
+        }
+
         [Test]
         public void RevertRestoresEvenWhenMovementWasDisabledAfterApply()
         {

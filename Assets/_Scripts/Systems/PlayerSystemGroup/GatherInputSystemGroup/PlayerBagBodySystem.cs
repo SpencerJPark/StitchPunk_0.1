@@ -95,6 +95,9 @@ public partial struct PlayerBagBodySystem : ISystem
         entityManager.AddComponentData(sack, new Parent { Value = playerEntity });
         PlayerBodyCarrySystem.HoldAcrossTheShoulder(entityManager, playerEntity, sack);
 
+        // Carrying slows the player through this factor, which only terrain scenes give them.
+        if (!entityManager.HasComponent<SurfaceSpeedFactor>(playerEntity))
+            entityManager.AddComponentData(playerEntity, new SurfaceSpeedFactor { factor = 1f });
         entityManager.SetComponentData(playerEntity, new PlayerBodyCarry { sack = sack, unloadPlace = Entity.Null });
         entityManager.SetComponentEnabled<PlayerBodyCarry>(playerEntity, true);
         PlayerBodyCarrySystem.PlaySound(entityManager, SoundType.Pickup, playerEntity);

@@ -13,7 +13,7 @@ Spec and every choice: `Specs/BodySacks_System.md`. Numbers: `ConstGameData.Gath
 
 - [ ] Kill somebody: the prompt offers **[E] Bag up** and **[4] Revive**. Is the choice clear?
 - [ ] Hold E: is 1.5 s right?
-- [ ] E to pick the sack up, walk about. Should carrying slow you down? (It does not now.)
+- [ ] E to pick the sack up, walk about. Is 15% slower about right? (`BODY_SACK_CARRY_SPEED_MULTIPLIER`)
 - [ ] Try to attack or shoot while carrying: nothing but a reminder. G puts the body down, then you can fight.
 - [ ] At the back doors of the caravan, E loads it (3 space)
 - [ ] Listen: bagging and loading use the pick-up and landing sounds for now

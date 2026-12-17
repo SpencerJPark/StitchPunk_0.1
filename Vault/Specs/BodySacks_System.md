@@ -24,7 +24,7 @@ Everything below the quote is the director's choice and free to change. Numbers:
 | Carrying, anywhere | G | Put down in front. Dying drops it too |
 | Carrying, anywhere | attack, shoot, aim, throw, parry | Nothing; an attack or shot says to put the body down first |
 
-- Rolling and walking speed are unchanged while carrying.
+- Carrying makes the player 15% slower (owner, 2026-12-16: "slow you down just slightly", never sluggish). `BODY_SACK_CARRY_SPEED_MULTIPLIER`, applied by `TerrainSurfaceSpeedApplySystem` and undone after the mover, so a save or a roll cannot leave them slow. Rolls keep their full distance.
 - While carrying, every E press is taken, so nobody drives off, sits down at the work table or starts a conversation with a body in hand.
 - Not baggable: the player's own fallen zombies, animals (a carcass is food), and a body that is already being revived.
 - A bagged body cannot be revived in the field. It counts as a Corpse.

@@ -574,6 +574,8 @@ public static class ConstGameData
         // PlayerBagBodySystem: E held this long over a dead NPC ties it up in a sack
         public const float BAG_BODY_SECONDS = 1.5f;
         public const float BODY_SACK_CARRY_HEIGHT_METRES = 1.45f;
+        // TerrainSurfaceSpeedApplySystem: a slight slowdown, never sluggish (owner, 2026-12-16). Rolls keep their full distance
+        public const float BODY_SACK_CARRY_SPEED_MULTIPLIER = 0.85f;
         // Across the view, so a sack shows its side on the ground and on the shoulder
         public const float BODY_SACK_YAW_DEGREES = 75f;
         // PlayerBodyCarrySystem: this close to the caravan's back edge, and behind it, E loads the body

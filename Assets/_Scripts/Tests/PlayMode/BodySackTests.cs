@@ -105,6 +105,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(player, entityManager.GetComponentData<BodySack>(sack).carrier);
             Assert.AreEqual(0, entityManager.GetComponentData<ResourceNode>(sack).remaining);
             Assert.IsFalse(entityManager.IsComponentEnabled<PlayerInteractable>(sack));
+            Assert.AreEqual(1f, entityManager.GetComponentData<SurfaceSpeedFactor>(player).factor, "without it carrying slows nobody");
         }
 
         [Test]
