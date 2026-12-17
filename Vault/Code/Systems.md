@@ -478,6 +478,11 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
   it, and `LogCarrySystem` (MinionActionSelection, after Gather) holds it over the carrier or drops it with `woodAmount` restored.
   ⚠ A delivered log must have `LogPiece.carrier` cleared before its ECB destroy, or LogCarrySystem refunds it that frame.
   A tree saved mid-topple comes back as a stump with its logs already lying there (`GroundSave`).
+- **Body sacks (BodySacks_System.md):** `PlayerBagBodySystem` (GatherInput, before PlayerHarvest) bags a dead NPC on a held E and picks a
+  sack up; `PlayerBodyCarrySystem` (WorkstationInput, before ShopTalk) loads it at the caravan's back or puts it down, and takes every E
+  press meanwhile; `PlayerCarryBlocksAttackSystem` (PlayerInput, OrderFirst) switches every attack input off. A new attack input must be
+  added to its list. A sack is a `ResourceNode` Corpse 1, so zombies haul it too; `remaining` is 0 while the player carries it.
+  `PlayerTargetingSystem` picks a body or sack within 1.5 m first: the caravan is measured from its surface and would always win.
 - **Electricity (CampPower_System.md):** `PowerSourceSystem` (wind, water) then `PowerGridSystem`: one job that drops dead wires, numbers the
   grids, burns generator wood only for what is missing or chargeable, powers consumers in `PowerUse` order and charges the caravan, then batteries.
   `BodyCoolerSystem`, `SmelterSystem` and `GeneratorSpinSystem` read the result. `PowerConsumer.wantsPower` is set by the building,
